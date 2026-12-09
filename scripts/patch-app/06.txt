@@ -58,14 +58,3 @@ replace_once(
     }''',
     '''      $("report").className = "";
       $("report").innerHTML = html;
-      const reportRows = $("report").querySelectorAll(".review-table tbody tr");
-      reportRows.forEach((row, index) => {
-        row.classList.add("review-row");
-        row.addEventListener("click", () => {
-          const ply = serious[index]?.ply;
-          if (ply) goToPly(ply);
-        });
-      });
-    }''',
-    "report row navigation",
-)
