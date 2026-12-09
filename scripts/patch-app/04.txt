@@ -61,7 +61,7 @@ html = html[:start] + '''    function bootEngine() {
           const search = activeSearch;
           activeSearch = null;
           if (search.timeout !== null) clearTimeout(search.timeout);
-          search.resolve({ bestmove: line.split(/\\s+/)[1], score: search.latest?.score || null, depth: search.latest?.depth || 0, pv: search.latest?.pv || [] });
+          search.resolve({ bestmove: line.split(/\s+/)[1], score: search.latest?.score || null, depth: search.latest?.depth || 0, pv: search.latest?.pv || [] });
         }
       };
       worker.onerror = (event) => {
