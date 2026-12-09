@@ -1,0 +1,67 @@
+    '''        game.move(move);
+        selected = null;''',
+    '''        game.move(move);
+        const played = game.history({ verbose: true });
+        moveTimeline = moveTimeline.slice(0, currentPly);
+        moveTimeline.push(moveRecord(played[played.length - 1]));
+        currentPly = moveTimeline.length;
+        selected = null;''',
+    "manual move timeline",
+)
+
+# Stockfish 19 initializes asynchronously; send UCI only after its startup banner.
+start = html.index("    function bootEngine() {")
+end = html.index("    function searchFen(fen", start)
+html = html[:start] + '''    function bootEngine() {
+      let uciSent = false;
+      try {
+        const workerUrl = new URL("./stockfish-worker.js", import.meta.url);
+        const wasmUrl = new URL("./vendor/stockfish/stockfish-19-lite-single.wasm", import.meta.url);
+        workerUrl.hash = encodeURIComponent(wasmUrl.href);
+        worker = new Worker(workerUrl);
+      } catch (error) {
+        setEngineStatus("Motor indisponível", "error");
+        setNotice("Não consegui iniciar o Stockfish local. Feche e abra o aplicativo novamente.");
+        return;
+      }
+      worker.onmessage = (event) => {
+        const line = (typeof event.data === "string" ? event.data : String(event.data?.data ?? event.data ?? "")).trim();
+        if (line.startsWith("error Stockfish:") || line.startsWith("Aborted(") || line.includes("failed to asynchronously prepare wasm")) {
+          engineReady = false;
+          setEngineStatus("Falha ao iniciar", "error");
+          setNotice(line);
+          if (activeSearch) {
+            if (activeSearch.timeout !== null) clearTimeout(activeSearch.timeout);
+            activeSearch.reject(new Error(line));
+            activeSearch = null;
+          }
+          return;
+        }
+        if (!uciSent && line.startsWith("Stockfish ")) {
+          uciSent = true;
+          worker.postMessage("uci");
+          return;
+        }
+        if (line === "uciok") { worker.postMessage("isready"); return; }
+        if (line === "readyok") {
+          engineReady = true;
+          if (engineReadyTimeout !== null) clearTimeout(engineReadyTimeout);
+          engineReadyTimeout = null;
+          setEngineStatus("Stockfish pronto", "ready");
+          setNotice("", "info");
+          return;
+        }
+        if (line.startsWith("info ") && activeSearch) {
+          const parsed = parseInfo(line);
+          if (parsed.score) activeSearch.latest = parsed;
+          if (parsed.depth) $("depthLabel").textContent = "Profundidade " + parsed.depth;
+          return;
+        }
+        if (line.startsWith("bestmove ") && activeSearch) {
+          const search = activeSearch;
+          activeSearch = null;
+          if (search.timeout !== null) clearTimeout(search.timeout);
+          search.resolve({ bestmove: line.split(/\\s+/)[1], score: search.latest?.score || null, depth: search.latest?.depth || 0, pv: search.latest?.pv || [] });
+        }
+      };
+      worker.onerror = (event) => {
