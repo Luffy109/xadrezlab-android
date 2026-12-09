@@ -1,0 +1,42 @@
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();'''
+new = '''        WebViewAssetLoader.AssetsPathHandler assetsHandler =
+                new WebViewAssetLoader.AssetsPathHandler(this);
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.PathHandler() {
+                    @Override
+                    public WebResourceResponse handle(String path) {
+                        if ("www/vendor/stockfish/stockfish-19-lite-single.wasm".equals(path)) {
+                            try {
+                                return new WebResourceResponse("application/wasm", null,
+                                        MainActivity.this.getAssets().open(path));
+                            } catch (IOException error) {
+                                return null;
+                            }
+                        }
+                        return assetsHandler.handle(path);
+                    }
+                })
+                .build();'''
+if old not in java:
+    raise SystemExit("Configuração WebViewAssetLoader não encontrada")
+java_path.write_text(java.replace(old, new, 1), encoding="utf-8")
+
+(web / "stockfish-worker.js").write_text('''/* Stockfish.js 19.0.1 Lite Single-Thread, empacotado no APK. */
+try {
+  importScripts("./vendor/stockfish/stockfish-19-lite-single.js");
+} catch (error) {
+  self.postMessage("error Stockfish: " + (error?.message || String(error)));
+  throw error;
+}
+''', encoding="utf-8")
+
+readme_path = root / "README.md"
+if readme_path.exists():
+    readme = readme_path.read_text(encoding="utf-8")
+    readme = readme.replace("- Revisão lance a lance com classificação aproximada por perda de avaliação.", "- Revisão lance a lance com velocidades ajustáveis, progresso e navegação para os lances críticos.")
+    readme = readme.replace("- Diagnóstico inicial dos pontos de atenção.", "- Lista de lances clicável e controles para voltar, avançar e ir ao início/fim.\n- Diagnóstico inicial dos pontos de atenção.")
+    readme = readme.replace("- Internet necessária nesta versão para carregar chess.js e os arquivos WebAssembly/JavaScript do Stockfish a partir do jsDelivr. A interface fica empacotada dentro do APK.", "- chess.js e Stockfish.js são empacotados dentro do APK. Após instalar, tabuleiro e análise funcionam offline; a internet é usada apenas na compilação para obter as dependências fixadas.")
+    readme = readme.replace("- A classificação de erros é heurística e ainda não identifica automaticamente padrões táticos como garfo, cravada ou peça pendurada.", "- A classificação de erros é heurística e ainda não identifica automaticamente padrões táticos como garfo, cravada ou peça pendurada. A revisão rápida limita o tempo de busca de cada posição.")
+    readme_path.write_text(readme, encoding="utf-8")
+
