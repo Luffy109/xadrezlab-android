@@ -8,6 +8,8 @@ on:
       - "XadrezLab-Android-v0.3-projeto.zip"
       - ".github/workflows/build-apk.yml"
       - "scripts/prepare-project.sh"
+      - "scripts/patch-app.py"
+      - "scripts/patch-app/**"
 
 permissions:
   contents: read
