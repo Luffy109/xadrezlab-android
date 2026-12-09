@@ -1,72 +1,45 @@
-# XadrezLab — Android v0.8
+# XadrezLab — Android v0.9
 
-Aplicativo Android para jogar, estudar e revisar partidas de xadrez. O tabuleiro, as regras e a análise do Stockfish funcionam localmente no aparelho.
+Aplicativo Android de xadrez com análise local do Stockfish, revisão guiada pelo Mestre Xeque e relatório pós-partida.
 
-## O que há nesta versão
+## Novidades da versão 0.9
 
-- Tela de análise com tabuleiro, histórico, avaliação e professor Mestre Xeque integrados.
-- Importação de PGN por texto ou arquivo, com nomes dos jogadores lidos das tags `White` e `Black`.
-- Revisão lance a lance com classificação, explicação, melhor alternativa e seta no tabuleiro.
-- **Resumo pós-partida** com comentário contextualizado sobre acontecimentos reais da partida.
-- Gráfico da avaliação do Stockfish com área preenchida, referência de equilíbrio, marcadores por classificação e pontos clicáveis para abrir a revisão na posição correspondente.
-- Comparação de precisão, rating experimental e contagem de classificações para brancas e pretas.
-- Estatísticas avançadas de abertura, táticas e estratégia, com detalhes adicionais expansíveis.
-- Compartilhamento do resumo por meio do menu do Android ou cópia do texto; opção de iniciar nova partida.
-- O resumo e o professor reutilizam o mesmo conjunto de avaliações do motor. Abrir o resumo ou navegar para a revisão não inicia uma segunda análise.
+- Identidade visual renovada em carvão e verde de xadrez, com tabuleiro verde clássico, controles mais claros e contraste ajustado para celular.
+- O Mestre Xeque compara explicitamente a jogada realizada com a melhor alternativa encontrada pelo Stockfish.
+- Explicação didática em dois níveis: leitura simples e explicação técnica com perda estimada, profundidade e variante principal.
+- Reconhecimento heurístico de temas concretos: ataque descoberto/linha aberta, garfo ou ataque duplo, cravada absoluta, peça que pode ser capturada e captura ou xeque disponível.
+- Botão para ver a consequência no tabuleiro depois do lance, com setas e casas destacadas; a alternativa recomendada continua visível antes do lance.
+- Histórico de jogadas marcado pelas categorias Melhor, Excelente, Ótimo, Erro, Chance Perdida e Capivarada.
+- Resumo pós-partida, gráfico, precisão e estatísticas da versão 0.8 foram preservados.
+- O treinador reutiliza as avaliações, variantes e melhor resposta já armazenadas no objeto `analysisData`; trocar entre resumo e revisão não inicia uma nova busca do motor.
 
-## Precisão e métricas
+## Como o professor funciona
 
-A precisão por lance usa a curva Win%/Accuracy% publicada pelo Lichess, que converte a perda de probabilidade de vitória entre a melhor continuação e a jogada realizada em um valor percentual. A agregação por partida do XadrezLab usa uma adaptação simplificada com ponderação por volatilidade e média harmônica; ela **não é idêntica** à implementação completa do Lichess nem à métrica de precisão do Chess.com.
+O Stockfish identifica as avaliações e as variantes candidatas. Uma camada didática separada lê os dados da posição com `chess.js` para localizar relações geométricas simples entre as peças. Por exemplo, se uma peça sai de uma diagonal e deixa uma dama sob ataque de um bispo, o professor pode explicar a linha revelada e mostrar a seta dessa ameaça.
 
-As classificações desta versão usam limites heurísticos baseados na perda de avaliação em centipawns:
+O reconhecimento tático é deliberadamente apresentado como heurístico. A versão 0.9 não promete identificar todos os garfos, cravadas, ataques descobertos, peças sobrecarregadas ou planos posicionais. As linhas do motor e as marcações ajudam a conferir a explicação, mas não transformam toda inferência em uma prova completa de tática.
 
-- **Melhor:** a jogada realizada coincide com a primeira escolha do motor.
-- **Excelente:** perda de até 18 centipawns.
-- **Ótimo:** perda acima de 18 e até 65 centipawns.
-- **Erro:** perda acima de 65 e até 220 centipawns.
-- **Capivarada:** perda acima de 220 centipawns.
-- **Chance Perdida:** caso especial em que o motor encontra uma vantagem claramente vencedora, mas a jogada não a aproveita.
+## Métricas
 
-Os limites são escolhas de produto do XadrezLab, não classificações oficiais de outra plataforma.
+A precisão continua baseada em uma adaptação da curva Win%/Accuracy% publicada pelo Lichess; não reproduz integralmente a implementação deles nem a métrica do Chess.com. O Rating da Partida segue sendo um indicador experimental próprio do XadrezLab, não Elo e não calibrado contra uma base de jogadores.
 
-O **Rating da Partida** é um indicador experimental próprio, separado de Elo: `100 + 24 × (0,75 × precisão + 0,25 × qualidade das classificações)`. A qualidade das classificações é calculada pela média dos pesos internos: Melhor 100, Excelente 94, Ótimo 84, Erro 43, Chance Perdida 28 e Capivarada 8. O resultado é limitado pela escala natural aproximada de 100 a 2.500. Ele não foi calibrado com uma base de jogadores, não estima o Elo permanente e não reproduz a fórmula proprietária do Chess.com.
-
-Abertura, táticas e estratégia são indicadores educacionais aproximados. Abertura combina precisão dos primeiros lances com sinais de desenvolvimento, ocupação central, estrutura de peões e roque. Táticas considera lances com capturas, xeques e mudanças relevantes de avaliação. Estratégia combina precisão de lances não táticos com indicadores posicionais simples. Esses indicadores não substituem análise humana de planos, profilaxia, casas fracas ou cálculo de variantes.
+As classificações dos lances usam limites heurísticos em centipawns definidos pelo projeto. Não são os rótulos oficiais de outra plataforma.
 
 ## Compilar o APK
 
-O repositório contém um fluxo automático no GitHub Actions:
+O GitHub Actions gera o APK automaticamente quando os arquivos de patch são atualizados:
 
-1. Abra **Actions**.
-2. Selecione **Build XadrezLab APK** e abra a execução mais recente.
-3. Baixe o artefato **XadrezLab-Android-APK**.
-4. Extraia o ZIP e instale `app-debug.apk` no Android.
+1. Abra **Actions** no repositório.
+2. Selecione **Build XadrezLab APK**.
+3. Abra a execução correspondente ao commit mais recente.
+4. Baixe **XadrezLab-Android-APK**, extraia e instale `app-debug.apk`.
 
-O APK é uma compilação de depuração, não uma versão assinada para a Play Store. Como compilações de depuração podem usar chaves diferentes, talvez seja necessário desinstalar a versão anterior antes de instalar a nova.
+O APK é de depuração e não está assinado para publicação na Play Store. Pode ser necessário desinstalar uma versão de depuração anterior antes de instalar esta compilação.
 
-## Desempenho e privacidade
+## Privacidade e dependências
 
-- chess.js e os arquivos JavaScript/WebAssembly do Stockfish são incluídos no APK. Depois da instalação, a análise funciona sem downloads externos.
-- As partidas são analisadas localmente; o PGN não é enviado a um servidor do XadrezLab.
-- O motor utiliza Stockfish 19.0.1 Lite Single-Thread para manter compatibilidade com aparelhos Android.
-- A profundidade e o tempo disponíveis influenciam as avaliações e, consequentemente, as métricas do relatório.
+- chess.js e Stockfish 19.0.1 Lite Single-Thread são empacotados localmente.
+- As partidas são analisadas no aparelho; o PGN não é enviado a um servidor do XadrezLab.
+- Stockfish.js: GPL-3.0. chess.js: BSD-2-Clause. AndroidX WebKit: Apache-2.0.
 
-## Referências de metodologia e design
-
-- [Lichess — Accuracy](https://lichess.org/page/accuracy): documentação pública da curva Win%/Accuracy% e considerações sobre a agregação por partida.
-- [Chess.com — How is Game Rating calculated in Game Review?](https://support.chess.com/en/articles/10773754-how-is-game-rating-calculated-in-game-review): descrição pública do indicador de desempenho por partida. O XadrezLab não afirma reproduzir sua fórmula.
-- A interface adapta padrões de análise e aprendizagem conhecidos em plataformas de xadrez, mantendo componentes e implementação próprios.
-
-## Próximos passos
-
-- Melhorar o reconhecimento de temas táticos específicos, como ataques descobertos, cravadas, garfos e peças sobrecarregadas.
-- Refinar os indicadores posicionais com explicações que mostrem por que uma estrutura ou plano é bom ou ruim.
-- Desenvolver um módulo separado de aulas e treino contra o bot para aberturas e finais.
-
-## Dependências e licenças
-
-- Stockfish.js 19.0.1: GPL-3.0.
-- chess.js 1.4.0: BSD-2-Clause.
-- AndroidX WebKit: Apache-2.0.
-
-Preserve os avisos de licença das dependências ao redistribuir versões modificadas.
+Preserve os avisos e obrigações das licenças ao redistribuir versões modificadas.
