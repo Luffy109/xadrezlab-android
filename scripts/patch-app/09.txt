@@ -1,0 +1,1 @@
+print("XadrezLab atualizado: lances clicáveis, linha navegável, revisão rápida e Stockfish local corrigido.")
