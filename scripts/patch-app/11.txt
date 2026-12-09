@@ -130,42 +130,17 @@ replace_html(
     "players above board",
 )
 replace_html(
-    '''        <div class="move-history">
-          <div class="move-history-head"><span class="eyebrow">Movimentos da partida</span><span id="moveCount" class="muted" style="font-size:11px">0 lances</span></div>
-          <div id="moveList" class="move-list"><div class="empty-history">Faça seu primeiro lance ou importe um PGN.</div></div>
-        </div>
-      </section>
-
-      <section class="panel">
+    '''      <section class="panel">
         <div class="panel-head">
           <div><div class="eyebrow">Motor de análise</div><h2>Posição atual</h2></div>''',
-    '''        <div class="move-history">
-          <div class="move-history-head"><span class="eyebrow">Movimentos da partida</span><span id="moveCount" class="muted" style="font-size:11px">0 lances</span></div>
-          <div id="moveList" class="move-list"><div class="empty-history">Faça seu primeiro lance ou importe um PGN.</div></div>
-        </div>
-        <div class="coach-live" aria-live="polite">
-          <div class="coach-live-head">
-            <div><span class="eyebrow">PROFESSOR AO VIVO</span><strong id="liveCoachVerdict">Aguardando seu primeiro lance</strong></div>
-            <span id="liveCoachTag" class="tag">Pronto</span>
-          </div>
-          <p id="liveCoachText">Depois de cada lance, o professor compara sua escolha com a melhor continuação que o Stockfish encontrou.</p>
-          <div class="coach-live-foot">
-            <span id="liveCoachAlternative">A alternativa aparecerá aqui.</span>
-            <button id="openCoachBtn" class="btn ghost">Explicação completa</button>
-          </div>
-          <div class="coach-controls">
-            <label><input id="autoCoach" type="checkbox" checked /> Professor automático a cada lance</label>
-            <button id="manualCoachBtn" class="btn">Analisar este lance</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel tab-panel" data-tab-panel="professor" id="professorPanel">
+    '''      <section class="panel tab-panel" data-tab-panel="professor" id="professorPanel">
         <div class="panel-head">
-          <div><div class="eyebrow">Seu treinador particular</div><h2>Professor de partida</h2></div>
-          <span id="depthLabel" class="muted" style="font-size:11px">Profundidade —</span>
-        </div>
-        <div class="coach-card" id="coachDetail">
+          <div><div class="eyebrow">Seu treinador particular</div><h2>Professor de partida</h2></div>''',
+    "professor tab panel",
+)
+replace_html(
+    '''        <div class="analysis-card">''',
+    '''        <div class="coach-card" id="coachDetail">
           <div class="coach-empty">Faça um lance ou selecione um movimento do histórico. Vou explicar o que foi bom, o que poderia melhorar e qual continuação o motor recomenda.</div>
         </div>
         <div class="coach-actions">
@@ -180,20 +155,8 @@ replace_html(
             <option value="1200">Detalhado · 1,2 s</option>
           </select>
         </div>
-        <div class="analysis-card">
-          <div class="eval-row">
-            <div><div id="evalValue" class="eval-value">—</div><div id="evalCaption" class="eval-caption">Peça uma análise para avaliar a posição.</div></div>
-            <div id="evalSide" class="eyebrow">Stockfish</div>
-          </div>
-          <div class="eval-bar"><div id="evalFill" class="eval-fill"></div></div>
-          <div class="bestmove">
-            <div><div class="eyebrow">Melhor lance encontrado</div><strong id="bestMove">—</strong><br><small id="bestMoveUci">Aguardando análise</small></div>
-            <span id="bestMoveBadge" class="tag good" style="display:none">Sugestão</span>
-          </div>
-          <div id="pvLine" class="pv">A variante principal aparecerá aqui depois da análise.</div>
-          <div class="bestmove-actions"><button id="applyBestMoveBtn" class="btn" disabled>Aplicar melhor lance ao tabuleiro</button></div>
-        </div>''',
-    "teacher panel and coach card",
+        <div class="analysis-card">''',
+    "coach detail card",
 )
 replace_html(
     '''        <details>
