@@ -38,7 +38,7 @@ cp "$STOCKFISH_BIN/stockfish-19-lite-single.wasm" "$WEB_DIR/vendor/stockfish/"
 for license in "$TMP_DIR/chess/package"/LICENSE*; do
   [ -f "$license" ] && cp "$license" "$WEB_DIR/vendor/licenses/chess-$(basename "$license")"
 done
-for license in "$TMP_DIR/stockfish/package"/LICENSE*; do
+for license in "$TMP_DIR/stockfish/package"/LICENSE* "$TMP_DIR/stockfish/package"/Copying.txt; do
   [ -f "$license" ] && cp "$license" "$WEB_DIR/vendor/licenses/stockfish-$(basename "$license")"
 done
 
@@ -251,7 +251,7 @@ import sys
 p = Path(sys.argv[1])
 text = p.read_text(encoding='utf-8')
 text = text.replace(
-    '- Internet necessária nesta versão para carregar chess.js e os arquivos WebAssembly/JavaScript do Stockfish a partir do jsDelivr. A interface fica empacotada dentro do APK.',
+    '- Internet necessária nesta versão para carregar ' + chr(96) + 'chess.js' + chr(96) + ' e os arquivos WebAssembly/JavaScript do Stockfish a partir do jsDelivr. A interface fica empacotada dentro do APK.',
     '- A análise funciona offline depois da instalação: o fluxo de build baixa chess.js e Stockfish.js e os empacota dentro do APK. Internet é necessária apenas durante a compilação para obter essas dependências.'
 )
 text = text.replace(
