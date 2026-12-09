@@ -1,0 +1,65 @@
+      const reportRows = $("report").querySelectorAll(".review-table tbody tr");
+      reportRows.forEach((row, index) => {
+        row.classList.add("review-row");
+        row.addEventListener("click", () => {
+          const ply = serious[index]?.ply;
+          if (ply) goToPly(ply);
+        });
+      });
+    }''',
+    "report row navigation",
+)
+
+# Load the complete timeline, preserving custom starting FENs and positions.
+replace_once(
+    '''        const next = new Chess();
+        next.loadPgn(pgn);
+        game = next;''',
+    '''        const next = new Chess();
+        next.loadPgn(pgn);
+        const imported = next.history({ verbose: true });
+        initialFen = imported.length ? imported[0].before : next.fen();
+        moveTimeline = imported.map(moveRecord);
+        currentPly = moveTimeline.length;
+        game = next;''',
+    "PGN timeline import",
+)
+
+# Route all navigation actions through the shared timeline cursor.
+replace_once(
+    '''      $("undoBtn").addEventListener("click", () => { game.undo(); selected = null; renderBoard(); });
+      $("resetBtn").addEventListener("click", () => { game.reset(); selected = null; lastEngineResult = null; $("report").className = "report-placeholder"; $("report").textContent = "Partida reiniciada. Faça lances e depois peça uma revisão."; renderBoard(); });
+      $("flipBtn").addEventListener("click", () => { flipped = !flipped; renderBoard(); });''',
+    '''      $("undoBtn").addEventListener("click", () => goToPly(currentPly - 1));
+      $("resetBtn").addEventListener("click", () => {
+        goToPly(0);
+        $("report").className = "report-placeholder";
+        $("report").textContent = "Partida reiniciada. Faça lances e depois peça uma revisão.";
+        setNotice("Tabuleiro voltou à posição inicial desta partida.", "info");
+      });
+      $("goStartBtn").addEventListener("click", () => goToPly(0));
+      $("prevMoveBtn").addEventListener("click", () => goToPly(currentPly - 1));
+      $("nextMoveBtn").addEventListener("click", () => goToPly(currentPly + 1));
+      $("goEndBtn").addEventListener("click", () => goToPly(moveTimeline.length));
+      $("flipBtn").addEventListener("click", () => { flipped = !flipped; renderBoard(); });''',
+    "undo reset and timeline actions",
+)
+replace_once(
+    '''      game = new Chess();
+      connectControls();''',
+    '''      game = new Chess();
+      initialFen = game.fen();
+      moveTimeline = [];
+      currentPly = 0;
+      connectControls();''',
+    "initial timeline state",
+)
+
+index.write_text(html, encoding="utf-8")
+
+# Android WebView must serve the WASM file with application/wasm.
+java_path = root / "app/src/main/java/br/com/xadrezlab/MainActivity.java"
+java = java_path.read_text(encoding="utf-8")
+if "import java.io.IOException;" not in java:
+    java = java.replace("import android.webkit.WebSettings;", "import android.webkit.WebSettings;\nimport java.io.IOException;", 1)
+old = '''        assetLoader = new WebViewAssetLoader.Builder()
