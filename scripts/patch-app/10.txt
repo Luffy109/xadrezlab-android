@@ -356,7 +356,7 @@ replace_html(
 replace_html(
     '''    async function analyzeCurrentPosition() {
       setNotice("");
-      if (!engineReady) { setNotice("O Stockfish ainda está carregando. Aguarde o indicador verde.", "info"); return; }
+      if (!engineReady) { setNotice("O Stockfish ainda está carregando. Aguarde o indicador ficar verde.", "info"); return; }
       setBusy(true, "Analisando posição…");
       try {
         const fen = game.fen();
