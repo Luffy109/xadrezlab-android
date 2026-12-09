@@ -706,6 +706,8 @@ replace_html(
     "mark cancelled search as stopping",
 )
 
+index.write_text(html, encoding="utf-8")
+
 readme_path = root / "README.md"
 if readme_path.exists():
     readme = readme_path.read_text(encoding="utf-8")
