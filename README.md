@@ -1,33 +1,42 @@
-# XadrezLab — Android v0.3
+# XadrezLab — Android v0.4
 
-Aplicativo Android nativo para estudar e analisar partidas de xadrez. A interface roda em uma WebView local; as análises são feitas no próprio aparelho pelo Stockfish.
+Aplicativo Android nativo para estudar e revisar partidas de xadrez. A interface roda em uma WebView local e o Stockfish analisa as posições no próprio aparelho.
+
+## O que funciona nesta versão
+
+- Tabuleiro interativo com regras legais via chess.js 1.4.0.
+- Importação e exportação de partidas em PGN.
+- Histórico de lances clicável: tocar em qualquer lance leva o tabuleiro àquela posição.
+- Navegação para início, lance anterior, próximo lance e fim da partida, além de desfazer e reiniciar.
+- Análise de posição com avaliação, melhor lance e variante principal pelo Stockfish.js 19.0.1 Lite Single-Thread.
+- Revisão da partida inteira com progresso, estimativa de tempo e três velocidades por posição.
+- Linhas críticas do relatório podem ser tocadas para voltar diretamente ao lance correspondente.
 
 ## Gerar o APK
 
-O repositório já contém a automação de compilação. Todo envio para a branch `main` inicia o fluxo **Build XadrezLab APK** em GitHub Actions.
+O repositório contém um fluxo automático de compilação no GitHub Actions.
 
 1. Abra a aba **Actions**.
 2. Selecione **Build XadrezLab APK** e abra a execução mais recente.
-3. Quando a execução terminar com sucesso, baixe o artefato **XadrezLab-Android-APK**.
-4. Extraia o artefato e instale `app-debug.apk` no Android.
+3. Aguarde a conclusão com sucesso e baixe **XadrezLab-Android-APK**.
+4. Extraia o ZIP e instale `app-debug.apk` no Android.
 
-O APK é de depuração, adequado para instalar e testar. Não é uma versão assinada para publicação na Play Store.
+O APK é uma compilação de depuração para testes, não uma versão assinada para publicação na Play Store. Como as compilações de depuração podem usar chaves diferentes, talvez seja necessário desinstalar uma versão antiga antes de instalar a nova.
 
-## Recursos
+## Desempenho e privacidade
 
-- Tabuleiro interativo com regras legais via chess.js 1.4.0.
-- Importação e exportação PGN.
-- Melhor lance, avaliação e variante principal pelo Stockfish.js 19.0.1 Lite Single-Thread.
-- Revisão lance a lance com classificação aproximada por perda de avaliação.
-- Diagnóstico inicial dos pontos de atenção.
-
-## Requisitos e limitações
-
-- Android 6.0 (API 23) ou superior.
-- O fluxo de compilação inclui chess.js e Stockfish.js dentro do APK; depois da instalação, as análises funcionam sem depender do jsDelivr ou de uma conexão com a internet.
-- As análises rodam no aparelho; o PGN não é enviado a um servidor do XadrezLab.
-- A classificação dos lances é heurística e ainda não identifica automaticamente padrões táticos como garfo, cravada ou peça pendurada.
+- chess.js e os arquivos JavaScript/WebAssembly do Stockfish ficam empacotados dentro do APK. Depois da instalação, o tabuleiro e as análises podem funcionar sem internet.
+- As análises rodam localmente no aparelho. O PGN não é enviado a um servidor do XadrezLab.
+- A revisão rápida usa cerca de 100 ms por posição; as opções equilibrada e detalhada usam 250 ms e 500 ms. Mais tempo por posição pode melhorar a análise, mas deixa a revisão mais demorada.
 - A edição Lite Single-Thread é mais leve, mas menos forte que a edição completa.
+
+## O que ainda falta
+
+- Reconhecimento automático de padrões táticos como garfo, cravada, ataque descoberto e peça pendurada.
+- Explicações mais completas sobre o motivo de cada lance ser bom ou ruim.
+- Ajustes avançados de profundidade, tempo e força do motor.
+
+A classificação de lances desta versão é heurística e baseada na perda estimada de avaliação; ela não substitui uma explicação tática completa.
 
 ## Dependências e licenças
 
@@ -35,4 +44,4 @@ O APK é de depuração, adequado para instalar e testar. Não é uma versão as
 - chess.js 1.4.0: BSD-2-Clause.
 - AndroidX WebKit: Apache-2.0.
 
-Confira os avisos e licenças das dependências antes de distribuir publicamente uma versão modificada.
+Preserve os avisos de licença das dependências ao redistribuir versões modificadas.
