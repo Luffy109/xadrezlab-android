@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import sys
+
+if len(sys.argv) != 2:
+    raise SystemExit("Uso: patch-app.py PASTA_DO_PROJETO")
+root = Path(sys.argv[1])
+web = root / "app/src/main/assets/www"
+index = web / "index.html"
+html = index.read_text(encoding="utf-8")
+
+def replace_once(old, new, label):
+    global html
+    count = html.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: esperado 1 trecho, encontrado {count}")
+    html = html.replace(old, new, 1)
+
+# Bundle the rules module in the APK instead of loading a CDN.
+replace_once(
+    'const CHESS_MODULE_URL = "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";',
+    'const CHESS_MODULE_URL = "./vendor/chess.js";',
+    "chess.js local",
+)
+
+# Clickable move list and navigation controls.
+replace_once(
+    '''    .move-san { border: 0; text-align: left; background: transparent; border-radius: 6px; color: var(--text); padding: 4px 7px; font-size: 12px; }
+    .move-san:hover { background: #27374c; }''',
+    '''    .move-san { display:block; width:100%; border:1px solid transparent; text-align:left; background:transparent; border-radius:6px; color:var(--text); padding:5px 7px; font-size:12px; font-variant-numeric:tabular-nums; cursor:pointer; }
+    .move-san:hover { background:#27374c; }
+    .move-san.active { background:#304a39; border-color:#5c9b70; color:#e7ffed; box-shadow:inset 3px 0 #7ddc99; }
+    .timeline-toolbar { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; margin-top:9px; }
+    .timeline-toolbar .btn { padding:6px 9px; min-width:42px; font-size:12px; }
+    .timeline-position { min-width:64px; text-align:center; color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
+    .review-options { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:9px; }
+    .review-options label { color:var(--muted); font-size:11px; }
+    .review-options select { max-width:170px; border:1px solid var(--line); border-radius:8px; padding:7px 9px; background:#111b29; color:var(--text); font-size:12px; }
+    .review-row { cursor:pointer; }
+    .review-row:hover { background:#26394c; }''',
+    "move list styles",
+)
+replace_once(
+    '''        <div class="board-tools">
+          <div class="button-row">
+            <button class="btn" id="undoBtn">↶ Desfazer</button>
+            <button class="btn" id="resetBtn">↻ Reiniciar</button>
+          </div>
+          <button class="btn ghost" id="flipBtn">⇅ Virar tabuleiro</button>
+        </div>
+        <div class="move-history">''',
+    '''        <div class="board-tools">
+          <div class="button-row">
+            <button class="btn" id="undoBtn">↶ Desfazer</button>
+            <button class="btn" id="resetBtn">↻ Reiniciar</button>
+          </div>
+          <button class="btn ghost" id="flipBtn">⇅ Virar tabuleiro</button>
+        </div>
+        <div class="timeline-toolbar" aria-label="Navegação da partida">
