@@ -1,0 +1,65 @@
+        rebuilt.move({ from: m.from, to: m.to, ...(m.promotion ? { promotion: m.promotion } : {}) });
+      }
+      game = rebuilt;
+      currentPly = target;
+      selected = null;
+      promotionChoices = [];
+      $("promotionBox").style.display = "none";
+      clearEvaluation();
+      renderBoard();
+      const active = $("moveList").querySelector(".move-san.active");
+      if (active) active.scrollIntoView({ block: "nearest" });
+    }
+
+    function renderMoveList() {
+      const list = $("moveList");
+      list.innerHTML = "";
+      if (!moveTimeline.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-history";
+        empty.textContent = "Faça seu primeiro lance ou importe um PGN.";
+        list.appendChild(empty);
+        return;
+      }
+      for (let i = 0; i < moveTimeline.length; i += 2) {
+        const number = document.createElement("span");
+        number.className = "move-number";
+        number.textContent = (Math.floor(i / 2) + 1) + ".";
+        list.appendChild(number);
+        const white = document.createElement("button");
+        white.type = "button";
+        white.className = "move-san" + (currentPly === i + 1 ? " active" : "");
+        white.textContent = moveTimeline[i].san;
+        white.setAttribute("aria-label", "Ir para o lance " + (Math.floor(i / 2) + 1) + " das brancas: " + moveTimeline[i].san);
+        if (currentPly === i + 1) white.setAttribute("aria-current", "step");
+        white.addEventListener("click", () => goToPly(i + 1));
+        list.appendChild(white);
+        const black = document.createElement("button");
+        black.type = "button";
+        black.className = "move-san" + (moveTimeline[i + 1] && currentPly === i + 2 ? " active" : "");
+        black.textContent = moveTimeline[i + 1]?.san || "—";
+        black.disabled = !moveTimeline[i + 1];
+        if (currentPly === i + 2) black.setAttribute("aria-current", "step");
+        if (moveTimeline[i + 1]) {
+          black.setAttribute("aria-label", "Ir para o lance " + (Math.floor(i / 2) + 1) + " das pretas: " + moveTimeline[i + 1].san);
+          black.addEventListener("click", () => goToPly(i + 2));
+        }
+        list.appendChild(black);
+      }
+    }
+
+''' + html[end:]
+
+replace_once(
+    '''      $("undoBtn").disabled = history.length === 0;
+      $("moveCount").textContent = history.length + (history.length === 1 ? " lance" : " lances");''',
+    '''      $("undoBtn").disabled = currentPly === 0;
+      $("moveCount").textContent = moveTimeline.length + (moveTimeline.length === 1 ? " lance" : " lances");
+      $("timelinePosition").textContent = currentPly + " / " + moveTimeline.length;
+      $("goStartBtn").disabled = currentPly === 0;
+      $("prevMoveBtn").disabled = currentPly === 0;
+      $("nextMoveBtn").disabled = currentPly >= moveTimeline.length;
+      $("goEndBtn").disabled = currentPly >= moveTimeline.length;''',
+    "timeline counter and controls",
+)
+replace_once(
