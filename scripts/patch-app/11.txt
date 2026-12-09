@@ -670,10 +670,14 @@ replace_html(
     "tab and move coach helpers",
 )
 
+index.write_text(html, encoding="utf-8")
+
 readme_path = root / "README.md"
 if readme_path.exists():
     readme = readme_path.read_text(encoding="utf-8")
     readme = readme.replace("XadrezLab — Android v0.5", "XadrezLab — Android v0.6")
+    readme = readme.replace("XadrezLab — Android v0.3", "XadrezLab — Android v0.6")
+    readme = readme.replace("- Diagnóstico inicial dos pontos de atenção.", "- Diagnóstico inicial dos pontos de atenção.\\n- Interface em três abas: Partida, Professor e PGN.\\n- Identificação dos jogadores pelas tags White e Black do PGN.\\n- Professor automático lance a lance, com sugestão de continuação e seta no tabuleiro.")
     readme = readme.replace("## Recursos desta versão", "## Recursos desta versão")
     readme = readme.replace("- Relatório com gráfico de avaliação, momentos críticos, alternativa recomendada e explicações contextuais.", "- Relatório com gráfico de avaliação, momentos críticos, alternativa recomendada e explicações contextuais.\n- Navegação em três abas: Partida, Professor e PGN.\n- Identificação dos jogadores pelas tags White e Black do PGN, além de evento e data quando disponíveis.\n- Professor automático lance a lance: compara a jogada feita com a alternativa do Stockfish e apresenta uma explicação.\n- Indicação visual da melhor alternativa no tabuleiro com seta, destacando as casas de origem e destino.")
     readme = readme.replace("## Limitações conhecidas e próximos passos", "## Limitações conhecidas e próximos passos")
