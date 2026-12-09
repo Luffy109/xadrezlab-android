@@ -360,6 +360,12 @@ replace_html(
         : null;
       goToPly(index - 1);
       renderCoachMove(row);
+      updateEvalDisplay({
+        score: row.bestScore,
+        bestmove: row.bestUci,
+        depth: row.bestDepth,
+        pv: row.bestPv || []
+      }, row.before);
       $("coachPrevBtn").disabled = index <= 1;
       $("coachNextBtn").disabled = index >= reviewRows.length;
       $("coachShowMoveBtn").disabled = !row.bestUci || row.bestUci === "(none)" || row.bestUci === "0000";
@@ -488,6 +494,9 @@ replace_html(
             evalBeforeWhite,
             evalAfterWhite,
             bestUci: before.bestmove,
+            bestScore: before.score,
+            bestDepth: before.depth,
+            bestPv: before.pv || [],
             pvText: before.pv && before.pv.length ? pvToSan(move.before, before.pv) : moveToSan(move.before, before.bestmove)
           };''',
     "store coach variation per move",
@@ -566,7 +575,9 @@ html = html[:start] + '''    function connectControls() {
         element.addEventListener("click", handler);
       };
 
-      bind("undoBtn", () => goToPly(currentPly - 1));
+      bind("undoBtn", () => reviewRows.length
+        ? selectReviewMove(Math.max(1, (selectedReviewPly || 1) - 1))
+        : goToPly(currentPly - 1));
       bind("resetBtn", () => {
         reviewRows = [];
         selectedReviewPly = 0;
