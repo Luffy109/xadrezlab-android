@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROJECT_DIR="\${1:?Informe a pasta do projeto Android extraído}"
+PROJECT_DIR="${1:?Informe a pasta do projeto Android extraído}"
 WEB_DIR="$PROJECT_DIR/app/src/main/assets/www"
-TMP_DIR="\${RUNNER_TEMP:-/tmp}/xadrezlab-web-deps"
+TMP_DIR="${RUNNER_TEMP:-/tmp}/xadrezlab-web-deps"
 
 mkdir -p "$WEB_DIR/vendor/stockfish" "$WEB_DIR/vendor/licenses" "$TMP_DIR/chess" "$TMP_DIR/stockfish"
 
