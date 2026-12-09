@@ -555,7 +555,7 @@ html = html[:start] + '''    function loadPgn() {
 
 # Bind controls defensively: one missing optional control must never disable PGN import or the board.
 start = html.index("    function connectControls() {")
-end = html.index("\\n    try {\\n      const module = await import(CHESS_MODULE_URL);", start)
+end = html.index("\n    try {\n      const module = await import(CHESS_MODULE_URL);", start)
 html = html[:start] + '''    function connectControls() {
       const bind = (id, handler) => {
         const element = $(id);
