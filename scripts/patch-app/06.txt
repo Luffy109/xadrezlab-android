@@ -1,0 +1,71 @@
+      setNotice("");
+      if (!engineReady) { setNotice("O Stockfish ainda está carregando. Aguarde o indicador verde.", "info"); return; }
+      const moves = moveTimeline.slice();
+      if (!moves.length) { setNotice("Faça alguns lances ou importe um PGN antes de pedir a revisão.", "info"); return; }
+      analysisCancelled = false;
+      const timeMs = Number($("reviewSpeed").value || 100);
+      setBusy(true, "Preparando revisão da partida…");
+      const positions = moves.map(m => m.before).concat(moves[moves.length - 1].after);
+      const evaluations = [];
+      const startedAt = performance.now();
+      const duration = seconds => {
+        const value = Math.max(0, Math.ceil(seconds));
+        return value >= 60 ? Math.floor(value / 60) + " min " + (value % 60) + " s" : value + " s";
+      };
+      try {
+        for (let i = 0; i < positions.length; i++) {
+          if (analysisCancelled) throw new Error("Análise interrompida.");
+          const elapsed = (performance.now() - startedAt) / 1000;
+          const remaining = i ? elapsed / i * (positions.length - i) : null;
+          const eta = remaining === null ? "" : " · restam ~" + duration(remaining);
+          updateProgress(i, positions.length, "Posição " + (i + 1) + " de " + positions.length + eta);
+          evaluations.push(await searchFen(positions[i], 8, timeMs));
+          updateProgress(i + 1, positions.length, "Posição " + (i + 1) + " de " + positions.length);
+        }
+        const rows = moves.map((move, index) => {
+          const before = evaluations[index];
+          const after = evaluations[index + 1];
+          const loss = Math.max(0, Math.round(scoreAsCp(before.score) + scoreAsCp(after.score)));
+          const playedUci = move.from + move.to + (move.promotion || "");
+          return {
+            number: Math.floor(index / 2) + 1,
+            color: move.color,
+            san: move.san,
+            bestSan: moveToSan(move.before, before.bestmove),
+            loss,
+            classification: classifyLoss(loss, playedUci, before.bestmove),
+            playedUci,
+            ply: index + 1
+          };
+        });
+        renderReport(rows);
+        updateEvalDisplay(evaluations[evaluations.length - 1], positions[positions.length - 1]);
+        updateProgress(positions.length, positions.length, "Revisão concluída");
+      } catch (error) {
+        setNotice(error.message === "Análise interrompida." ? "A revisão foi interrompida. Você pode iniciá-la novamente." : error.message, error.message === "Análise interrompida." ? "info" : "error");
+      } finally {
+        setBusy(false);
+        analysisCancelled = false;
+      }
+    }
+
+''' + html[end:]
+
+# Rows in the report jump to the corresponding ply on the board.
+replace_once(
+    '''      $("report").className = "";
+      $("report").innerHTML = html;
+    }''',
+    '''      $("report").className = "";
+      $("report").innerHTML = html;
+      const reportRows = $("report").querySelectorAll(".review-table tbody tr");
+      reportRows.forEach((row, index) => {
+        row.classList.add("review-row");
+        row.addEventListener("click", () => {
+          const ply = serious[index]?.ply;
+          if (ply) goToPly(ply);
+        });
+      });
+    }''',
+    "report row navigation",
+)
