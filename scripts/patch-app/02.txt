@@ -1,0 +1,65 @@
+          <button class="btn ghost" id="goStartBtn" title="Ir ao início" aria-label="Ir ao início">|◀</button>
+          <button class="btn ghost" id="prevMoveBtn" title="Lance anterior" aria-label="Lance anterior">◀</button>
+          <span id="timelinePosition" class="timeline-position">0 / 0</span>
+          <button class="btn ghost" id="nextMoveBtn" title="Próximo lance" aria-label="Próximo lance">▶</button>
+          <button class="btn ghost" id="goEndBtn" title="Ir ao fim" aria-label="Ir ao fim">▶|</button>
+        </div>
+        <div class="move-history">''',
+    "timeline toolbar",
+)
+replace_once(
+    '''          <div class="action-stack">
+            <button id="analyzePositionBtn" class="btn primary">Analisar posição</button>''',
+    '''          <div class="review-options">
+            <label for="reviewSpeed">Velocidade da revisão completa</label>
+            <select id="reviewSpeed">
+              <option value="100" selected>Rápida · 100 ms/posição</option>
+              <option value="250">Equilibrada · 250 ms</option>
+              <option value="500">Detalhada · 500 ms</option>
+            </select>
+          </div>
+          <div class="action-stack">
+            <button id="analyzePositionBtn" class="btn primary">Analisar posição</button>''',
+    "review speed selector",
+)
+replace_once(
+    '''    let activeSearch = null;
+    let engineReady = false;
+    let analysisCancelled = false;
+    let promotionChoices = [];''',
+    '''    let activeSearch = null;
+    let engineReady = false;
+    let engineReadyTimeout = null;
+    let analysisCancelled = false;
+    let promotionChoices = [];
+    let initialFen = null;
+    let moveTimeline = [];
+    let currentPly = 0;''',
+    "timeline and engine state",
+)
+
+# Replace the non-interactive SAN spans with buttons that rebuild the matching board position.
+start = html.index("    function renderMoveList() {")
+end = html.index("    function onSquareClick(square) {", start)
+html = html[:start] + '''    function moveRecord(move) {
+      return { from: move.from, to: move.to, promotion: move.promotion || "", san: move.san, color: move.color, before: move.before, after: move.after };
+    }
+
+    function clearEvaluation() {
+      lastEngineResult = null;
+      $("evalValue").textContent = "—";
+      $("evalCaption").textContent = "A posição mudou. Analise novamente.";
+      $("bestMove").textContent = "—";
+      $("bestMoveUci").textContent = "Aguardando análise";
+      $("pvLine").textContent = "A variante principal aparecerá aqui depois da análise.";
+      $("bestMoveBadge").style.display = "none";
+      $("depthLabel").textContent = "Profundidade —";
+      $("evalFill").style.width = "50%";
+    }
+
+    function goToPly(ply) {
+      const target = Math.max(0, Math.min(moveTimeline.length, Number(ply) || 0));
+      if (!initialFen) initialFen = new Chess().fen();
+      const rebuilt = new Chess(initialFen);
+      for (let i = 0; i < target; i++) {
+        const m = moveTimeline[i];
