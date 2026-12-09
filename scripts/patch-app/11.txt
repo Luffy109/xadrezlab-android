@@ -271,12 +271,6 @@ body = r'''    <div id="notice" class="notice" role="status"></div>
     <div class="footer-note">XadrezLab v0.7.0 · Tabuleiro + professor integrados · Stockfish local.</div>'''
 html = html[:body_start] + body + html[footer_end:]
 
-replace_html(
-    '<div class="subhead">Análise inteligente · versão 0.5.0</div>',
-    '<div class="subhead">Análise guiada · versão 0.7.0</div>',
-    "versão no cabeçalho atualizada",
-)
-
 # State for imported player names, completed review and the coach arrow.
 replace_html(
     '''    let moveTimeline = [];
@@ -555,13 +549,6 @@ html = html[:start] + '''    function loadPgn() {
     }
 
 ''' + html[end:]
-
-# Add PGN file selection with UTF-8 decoding, while keeping paste/import available.
-replace_html(
-    '''      document.querySelector("details").open = true;''',
-    '''      document.querySelector("details").open = true;''',
-    "retain PGN details fallback",
-)
 
 # Bind controls defensively: one missing optional control must never disable PGN import or the board.
 start = html.index("    function connectControls() {")
