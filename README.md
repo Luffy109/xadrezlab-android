@@ -24,7 +24,7 @@ O APK é de depuração, adequado para instalar e testar. Não é uma versão as
 ## Requisitos e limitações
 
 - Android 6.0 (API 23) ou superior.
-- Internet necessária para carregar chess.js e os arquivos JavaScript/WebAssembly do Stockfish via jsDelivr.
+- O fluxo de compilação inclui chess.js e Stockfish.js dentro do APK; depois da instalação, as análises funcionam sem depender do jsDelivr ou de uma conexão com a internet.
 - As análises rodam no aparelho; o PGN não é enviado a um servidor do XadrezLab.
 - A classificação dos lances é heurística e ainda não identifica automaticamente padrões táticos como garfo, cravada ou peça pendurada.
 - A edição Lite Single-Thread é mais leve, mas menos forte que a edição completa.
