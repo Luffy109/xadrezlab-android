@@ -439,7 +439,7 @@ helper = '''    function uciMoveInfo(fen, uci) {
       if (row.loss < 25) return "A jogada manteve a avaliação muito próxima da melhor continuação encontrada pelo motor.";
       if (best && best.san.includes("#")) return "O motor encontrou uma sequência de mate começando por " + best.san + ".";
       if (best && best.san.includes("+")) return "O motor priorizava o xeque " + best.san + ", que cria uma ameaça mais forte do que a jogada escolhida.";
-      if (best && best.captured) return "A alternativa " + best.san + " ganhava material ao capturar " + pieceNamePt(best.captured) + ".";
+      if (best && best.captured) return "A alternativa " + best.san + " capturava " + pieceNamePt(best.captured) + "; o motor considerou essa continuação mais forte.";
       if (opponent && opponent.captured) return "Depois da jogada, o motor encontra " + opponent.san + " para o adversário, capturando " + pieceNamePt(opponent.captured) + ". Vale procurar qual peça ficou vulnerável.";
       if (actual && actual.captured) return "A captura parece natural, mas não era a prioridade da posição. O motor preferia " + row.bestSan + ".";
       if (actual && actual.san.includes("+")) return "O xeque jogado não era o mais preciso: o motor preferia " + row.bestSan + ". Confira as respostas defensivas do adversário.";
