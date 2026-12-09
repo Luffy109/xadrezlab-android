@@ -431,13 +431,15 @@ replace_html(
     "coach arrow and player header in board render",
 )
 
-replace_html(
-    '''        currentPly = moveTimeline.length;
+make_start = html.index("    function makeMove(move) {")
+make_end = html.index("    function parseInfo(line)", make_start)
+make_section = html[make_start:make_end]
+old_make = '''        currentPly = moveTimeline.length;
         selected = null;
         $("promotionBox").style.display = "none";
         clearEvaluation();
-        renderBoard();''',
-    '''        currentPly = moveTimeline.length;
+        renderBoard();'''
+new_make = '''        currentPly = moveTimeline.length;
         selected = null;
         reviewRows = [];
         selectedReviewPly = 0;
@@ -445,9 +447,10 @@ replace_html(
         $("promotionBox").style.display = "none";
         clearEvaluation();
         setCoachEmpty("Novo lance na partida", "Quando quiser revisar, toque em “Analisar partida e chamar o professor”.");
-        renderBoard();''',
-    "invalidate stale review after manual move",
-)
+        renderBoard();'''
+if make_section.count(old_make) != 1:
+    raise SystemExit(f"manual move patch: esperado 1 trecho, encontrado {make_section.count(old_make)}")
+html = html[:make_start] + make_section.replace(old_make, new_make, 1) + html[make_end:]
 
 # Review navigation selects an analysed move and shows the position before it.
 replace_html(
