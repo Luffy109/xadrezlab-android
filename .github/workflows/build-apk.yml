@@ -3,6 +3,7 @@ name: Build XadrezLab APK
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - "XadrezLab-Android-v0.3-projeto.zip"
       - ".github/workflows/build-apk.yml"
@@ -17,11 +18,22 @@ jobs:
       - name: Baixar o repositório
         uses: actions/checkout@v4
 
-      - name: Extrair projeto Android
+      - name: Localizar e extrair o projeto
+        shell: bash
         run: |
-          test -f XadrezLab-Android-v0.3-projeto.zip
-          unzip -q XadrezLab-Android-v0.3-projeto.zip
-          cp -a XadrezLab-Android-v0.3/. .
+          set -euo pipefail
+          mkdir -p projeto-extraido
+          unzip -q XadrezLab-Android-v0.3-projeto.zip -d projeto-extraido
+          SETTINGS_FILE="$(find projeto-extraido -type f -name settings.gradle -print -quit)"
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Não encontrei settings.gradle dentro do ZIP."
+            echo "Arquivos encontrados:"
+            find projeto-extraido -maxdepth 4 -type f | sort
+            exit 1
+          fi
+          PROJECT_DIR="${SETTINGS_FILE%/settings.gradle}"
+          echo "Projeto encontrado em: $PROJECT_DIR"
+          cp -a "$PROJECT_DIR"/. .
 
       - name: Preparar Java
         uses: actions/setup-java@v4
