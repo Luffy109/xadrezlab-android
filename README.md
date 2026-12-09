@@ -1,16 +1,18 @@
-# XadrezLab — Android v0.4
+# XadrezLab — Android v0.5
 
-Aplicativo Android nativo para estudar e revisar partidas de xadrez. A interface roda em uma WebView local e o Stockfish analisa as posições no próprio aparelho.
+Aplicativo Android nativo para estudar e revisar partidas de xadrez. O tabuleiro, as regras e a análise do Stockfish funcionam localmente no aparelho.
 
-## O que funciona nesta versão
+## Recursos desta versão
 
-- Tabuleiro interativo com regras legais via chess.js 1.4.0.
+- Tabuleiro interativo com seleção de peças e realce de casas legais.
 - Importação e exportação de partidas em PGN.
-- Histórico de lances clicável: tocar em qualquer lance leva o tabuleiro àquela posição.
-- Navegação para início, lance anterior, próximo lance e fim da partida, além de desfazer e reiniciar.
-- Análise de posição com avaliação, melhor lance e variante principal pelo Stockfish.js 19.0.1 Lite Single-Thread.
-- Revisão da partida inteira com progresso, estimativa de tempo e três velocidades por posição.
-- Linhas críticas do relatório podem ser tocadas para voltar diretamente ao lance correspondente.
+- Histórico de lances clicável, com navegação para qualquer posição.
+- Controles para início, lance anterior, próximo lance, fim, desfazer e reiniciar.
+- Análise de posição com tempo configurável.
+- Botão para aplicar no tabuleiro o melhor lance sugerido pelo Stockfish.
+- Revisão completa com velocidades ajustáveis e estimativa de tempo restante.
+- Relatório com gráfico de avaliação, momentos críticos, alternativa recomendada e explicações contextuais.
+- Linhas críticas tocáveis para saltar diretamente à posição correspondente.
 
 ## Gerar o APK
 
@@ -21,22 +23,21 @@ O repositório contém um fluxo automático de compilação no GitHub Actions.
 3. Aguarde a conclusão com sucesso e baixe **XadrezLab-Android-APK**.
 4. Extraia o ZIP e instale `app-debug.apk` no Android.
 
-O APK é uma compilação de depuração para testes, não uma versão assinada para publicação na Play Store. Como as compilações de depuração podem usar chaves diferentes, talvez seja necessário desinstalar uma versão antiga antes de instalar a nova.
+O APK é uma compilação de depuração, não uma versão assinada para a Play Store. Como as compilações de depuração podem usar chaves diferentes, talvez seja necessário desinstalar uma versão antiga antes de instalar a nova.
 
 ## Desempenho e privacidade
 
-- chess.js e os arquivos JavaScript/WebAssembly do Stockfish ficam empacotados dentro do APK. Depois da instalação, o tabuleiro e as análises podem funcionar sem internet.
-- As análises rodam localmente no aparelho. O PGN não é enviado a um servidor do XadrezLab.
-- A revisão rápida usa cerca de 100 ms por posição; as opções equilibrada e detalhada usam 250 ms e 500 ms. Mais tempo por posição pode melhorar a análise, mas deixa a revisão mais demorada.
-- A edição Lite Single-Thread é mais leve, mas menos forte que a edição completa.
+- chess.js e os arquivos JavaScript/WebAssembly do Stockfish são incluídos no APK. Depois da instalação, a análise funciona sem depender de downloads externos.
+- As partidas são analisadas no próprio aparelho. O PGN não é enviado a um servidor do XadrezLab.
+- A análise de posição oferece limites de tempo de aproximadamente 0,9 s, 1,6 s e 3 s.
+- A revisão rápida usa cerca de 80 ms por posição; as opções equilibrada e detalhada usam 180 ms e 350 ms. A análise mais demorada pode encontrar melhores candidatos, mas leva mais tempo.
+- O motor utiliza a edição Lite Single-Thread do Stockfish 19.0.1, escolhida para manter boa compatibilidade com aparelhos Android.
 
-## O que ainda falta
+## Limitações conhecidas e próximos passos
 
-- Reconhecimento automático de padrões táticos como garfo, cravada, ataque descoberto e peça pendurada.
-- Explicações mais completas sobre o motivo de cada lance ser bom ou ruim.
-- Ajustes avançados de profundidade, tempo e força do motor.
-
-A classificação de lances desta versão é heurística e baseada na perda estimada de avaliação; ela não substitui uma explicação tática completa.
+- As explicações são baseadas na variação da avaliação, nos lances candidatos e em alguns sinais objetivos da posição.
+- A identificação automática de padrões táticos específicos (garfo, cravada, ataque descoberto, peça pendurada) ainda não está completa.
+- A classificação por centipawns é aproximada e não representa uma métrica oficial de precisão de plataformas de xadrez.
 
 ## Dependências e licenças
 
