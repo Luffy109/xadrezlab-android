@@ -1,211 +1,297 @@
-# XadrezLab 0.6 — tabs, player names and move-by-move coach.
-css_add_v6 = r"""
-    .workspace { display:block; }
-    .tab-nav {
-      display:grid; grid-template-columns:repeat(3,1fr); gap:7px;
-      position:sticky; top:0; z-index:20; margin:0 0 13px; padding:7px;
-      border:1px solid #2b405c; border-radius:16px;
-      background:#0c1725ed; box-shadow:0 10px 28px #0003; backdrop-filter:blur(14px);
+# XadrezLab 0.7 — integrated analysis desk, PGN import and move-by-move coach.
+css_add_v7 = r"""
+    .workspace {
+      display:grid;
+      grid-template-columns:minmax(0,1.06fr) minmax(330px,.94fr);
+      align-items:start;
+      gap:18px;
     }
-    .tab-btn {
-      display:flex; align-items:center; justify-content:center; gap:8px;
-      min-height:44px; padding:9px 10px; border:1px solid transparent;
-      border-radius:11px; background:transparent; color:#9fb2cc;
-      font-size:12px; font-weight:800; transition:.15s ease;
-    }
-    .tab-btn.active {
-      color:#f0f4ff; border-color:#6378bd;
-      background:linear-gradient(145deg,#354b78,#253b58);
-      box-shadow:inset 0 1px #ffffff22,0 5px 14px #0002;
-    }
-    .tab-btn:focus-visible { outline:2px solid #a9b8ff; outline-offset:2px; }
-    .tab-panel { display:none; max-width:1060px; margin:0 auto; }
-    .tab-panel.active { display:block; animation:tabAppear .16s ease-out; }
-    @keyframes tabAppear { from { opacity:.55; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
-    .player-strip { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:0 0 15px; }
+    .board-panel, .coach-panel { min-width:0; }
+    .player-strip { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:0 0 13px; }
     .player-card {
-      display:flex; align-items:center; gap:10px; min-width:0; padding:11px 13px;
+      display:flex; align-items:center; gap:9px; min-width:0; padding:10px 12px;
       border:1px solid #344c68; border-radius:13px; background:linear-gradient(145deg,#15283b,#101c2b);
     }
     .player-piece {
-      flex:0 0 auto; display:grid; place-items:center; width:34px; height:34px;
-      border-radius:10px; font-size:23px; line-height:1;
+      display:grid; place-items:center; flex:0 0 auto; width:33px; height:33px;
+      border-radius:10px; font-size:22px; line-height:1;
     }
-    .player-piece.white { background:#e5e6e4; color:#222; border:1px solid #fff; }
-    .player-piece.black { background:#253346; color:#f5f5f2; border:1px solid #53637a; }
-    .player-name { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:850; color:#edf4ff; }
-    .player-caption { display:block; margin-top:2px; color:#91a7c2; font-size:9px; font-weight:750; letter-spacing:.7px; text-transform:uppercase; }
-    .game-meta { margin:-5px 2px 13px; color:#879bb5; font-size:10px; }
-    .coach-live, .coach-card {
-      border:1px solid #38516f; border-radius:16px; padding:14px;
-      background:radial-gradient(circle at 100% 0%,#7189df20,transparent 13rem),linear-gradient(145deg,#14263a,#101b29);
-      box-shadow:inset 0 1px #ffffff0b;
+    .player-piece.white { background:#e9e8e0; color:#202a35; border:1px solid #fff; }
+    .player-piece.black { background:#263649; color:#f5f5f2; border:1px solid #56677e; }
+    .player-name { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#f0f5ff; font-size:12px; font-weight:850; }
+    .player-caption { display:block; margin-top:2px; color:#91a7c2; font-size:9px; font-weight:750; letter-spacing:.65px; text-transform:uppercase; }
+    .game-meta { margin:-3px 2px 12px; color:#879bb5; font-size:10px; }
+    .coach-shell {
+      margin:0 0 15px; padding:14px; border:1px solid #465b83; border-radius:18px;
+      background:radial-gradient(circle at 100% 0%,#8294ef22,transparent 14rem),linear-gradient(145deg,#1a2d43,#111d2b 72%);
+      box-shadow:0 16px 38px #0003,inset 0 1px #ffffff0c;
     }
-    .coach-live { margin-top:16px; }
-    .coach-live-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-    .coach-live-head strong { display:block; margin-top:3px; color:#f1f5ff; font-size:14px; }
-    .coach-live p { margin:8px 0 0; color:#c5d4e8; font-size:12px; line-height:1.6; }
-    .coach-live-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:10px; }
-    .coach-live-foot span { color:#a9bbd2; font-size:11px; }
-    .coach-controls { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:10px 0 0; }
-    .coach-controls label { color:#b6c7dc; font-size:11px; font-weight:750; }
-    .coach-controls input { accent-color:#9eafff; }
-    .coach-card { margin:12px 0; }
-    .coach-card h3 { margin:9px 0 5px; color:#f1f5ff; font-size:17px; }
-    .coach-card p { margin:7px 0; color:#c4d3e6; font-size:12px; line-height:1.65; }
-    .coach-alternative { margin-top:12px; padding:11px; border:1px solid #3d5875; border-radius:11px; background:#0d1b2a; }
-    .coach-alternative strong { display:block; color:#c6d3ff; font-size:10px; letter-spacing:.8px; text-transform:uppercase; }
-    .coach-alternative span { display:block; margin-top:4px; color:#f0f4ff; font-size:20px; font-weight:900; }
-    .coach-line { margin-top:9px; color:#b4c7df; font-size:11px; line-height:1.65; overflow-wrap:anywhere; }
-    .coach-note { margin-top:10px; color:#8299b7; font-size:10px; line-height:1.5; }
-    .coach-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
-    .coach-empty { color:#a9bbd2; font-size:12px; line-height:1.6; }
-    .coach-speed { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:10px 0; padding:10px 12px; border:1px solid #2c435e; border-radius:11px; background:#101c2a; }
-    .coach-speed label { color:#b6c7dc; font-size:11px; font-weight:750; }
-    .coach-speed select { max-width:180px; padding:7px 9px; border:1px solid #3a5370; border-radius:9px; background:#19283b; color:#edf4ff; font-size:11px; }
+    .coach-profile { display:flex; align-items:center; gap:11px; margin-bottom:13px; }
+    .coach-avatar {
+      position:relative; flex:0 0 auto; display:grid; place-items:center;
+      width:58px; height:58px; border:1px solid #aab8ff; border-radius:19px;
+      background:linear-gradient(145deg,#d7ddff,#869bf5 58%,#5368bd);
+      box-shadow:0 7px 18px #8396f14a,inset 0 1px #fff;
+      color:#18233c; font-family:"Segoe UI Symbol",serif; font-size:42px; line-height:1;
+    }
+    .coach-avatar::after {
+      content:"✦"; position:absolute; right:-5px; top:-7px; display:grid; place-items:center;
+      width:20px; height:20px; border-radius:50%; border:1px solid #ffedb0;
+      background:#f8d98a; color:#4b3a1b; font-size:12px; font-weight:900;
+    }
+    .coach-id { min-width:0; }
+    .coach-id small { color:#aebdff; font-size:9px; font-weight:900; letter-spacing:1.6px; }
+    .coach-id strong { display:block; margin-top:2px; color:#f2f5ff; font-size:17px; letter-spacing:-.3px; }
+    .coach-id span { display:block; margin-top:2px; color:#a8bbd3; font-size:10px; line-height:1.4; }
+    .coach-bubble {
+      position:relative; padding:13px; border:1px solid #3e5572; border-radius:14px;
+      background:#0d1927; color:#d7e4f5; line-height:1.62;
+    }
+    .coach-bubble::before {
+      content:""; position:absolute; left:22px; top:-7px; width:12px; height:12px;
+      transform:rotate(45deg); background:#0d1927; border-left:1px solid #3e5572; border-top:1px solid #3e5572;
+    }
+    .coach-verdict { display:flex; align-items:center; justify-content:space-between; gap:9px; margin-bottom:7px; }
+    .coach-verdict .tag { font-size:10px; font-weight:900; }
+    .coach-ply { color:#8fa6c4; font-size:10px; font-weight:800; white-space:nowrap; }
+    .coach-title { display:block; color:#f2f5ff; font-size:14px; font-weight:850; }
+    .coach-text { margin:7px 0 0; color:#c1d1e5; font-size:12px; line-height:1.7; }
+    .coach-alternative {
+      margin-top:11px; padding:10px 11px; border:1px solid #425a79; border-radius:11px;
+      background:linear-gradient(120deg,#17283b,#122235);
+    }
+    .coach-alternative small { display:block; color:#aabaff; font-size:9px; font-weight:900; letter-spacing:1px; text-transform:uppercase; }
+    .coach-alternative strong { display:block; margin-top:3px; color:#f5f7ff; font-size:21px; letter-spacing:.3px; }
+    .coach-line { margin-top:8px; color:#a9bdd6; font-size:10px; line-height:1.6; overflow-wrap:anywhere; }
+    .coach-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:11px; }
+    .coach-actions .btn { flex:1 1 auto; min-height:38px; }
+    .coach-hint { margin-top:10px; color:#849bb7; font-size:10px; line-height:1.5; }
+    .coach-arrow-overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10; overflow:visible; }
     #board { position:relative; }
     .square.coach-from { box-shadow:inset 0 0 0 999px #f3c96b75; }
     .square.coach-to { box-shadow:inset 0 0 0 999px #61dfb875; }
-    .coach-arrow-overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5; overflow:visible; }
-    .pgn-panel-head { margin-bottom:12px; }
-    .pgn-explainer { color:#aabbd0; font-size:12px; line-height:1.6; margin:0 0 14px; }
-    .pgn-panel textarea { min-height:240px; }
-    .tab-panel .report { margin-top:20px; }
+    .pgn-tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .pgn-file-input { display:none; }
+    .pgn-help { margin:9px 0 0; color:#91a6c1; font-size:10px; line-height:1.55; }
+    .panel-head h2 { margin-top:2px; }
+    .board-panel .move-history { margin-top:14px; }
+    .coach-panel .analysis-card { margin-top:0; }
+    .coach-panel .section { margin-top:15px; }
+    .coach-panel details { margin-top:15px; }
+    .move-san.selected-review { background:linear-gradient(90deg,#344776,#243958); border-color:#8ea3ff; color:#f4f6ff; box-shadow:inset 3px 0 #aabaff; }
+    .move-san.review-error::after { content:" •"; color:#ff9da9; }
+    .review-row { cursor:pointer; }
+    .review-row.selected { background:#243c55; outline:1px solid #8ea3ff66; }
+    @media (max-width:900px) {
+      .workspace { grid-template-columns:1fr; }
+      .board-panel { order:1; }
+      .coach-panel { order:2; }
+    }
     @media(max-width:520px) {
-      .tab-nav { gap:4px; padding:5px; border-radius:13px; }
-      .tab-btn { min-height:41px; padding:8px 4px; gap:5px; font-size:11px; }
       .player-strip { gap:6px; }
-      .player-card { padding:9px 8px; gap:7px; }
-      .player-piece { width:29px; height:29px; font-size:20px; }
-      .player-name { font-size:11px; }
+      .player-card { padding:8px 7px; gap:6px; }
+      .player-piece { width:29px; height:29px; font-size:19px; }
+      .player-name { font-size:10px; }
       .player-caption { font-size:8px; }
-      .coach-live, .coach-card { padding:11px; }
-      .coach-speed { align-items:flex-start; flex-direction:column; }
-      .coach-speed select { max-width:none; width:100%; }
-      .pgn-panel textarea { min-height:190px; }
+      .coach-shell { padding:11px; }
+      .coach-avatar { width:51px; height:51px; font-size:37px; border-radius:16px; }
+      .coach-id strong { font-size:15px; }
+      .coach-actions { display:grid; grid-template-columns:1fr 1fr; }
+      .coach-actions .btn:first-child { grid-column:1 / -1; }
     }
 """
-html = html.replace("</style>", css_add_v6 + "\n  </style>", 1)
+html = html.replace("</style>", css_add_v7 + "\n  </style>", 1)
+
+def replace_html(old, new, label):
+    global html
+    count = html.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: esperado 1 trecho HTML, encontrado {count}")
+    html = html.replace(old, new, 1)
 
 replace_html(
     '<div class="subhead">Análise inteligente · versão 0.5.0</div>',
-    '<div class="subhead">Professor de xadrez · versão 0.6.0</div>',
+    '<div class="subhead">Análise guiada · versão 0.7.0</div>',
     "versão no cabeçalho",
 )
-replace_html(
-    '''    <div id="notice" class="notice" role="status">''',
-    '''    <nav class="tab-nav" role="tablist" aria-label="Áreas do XadrezLab">
-      <button class="tab-btn active" id="tabPartida" data-tab="partida" role="tab" aria-selected="true">♟ Partida</button>
-      <button class="tab-btn" id="tabProfessor" data-tab="professor" role="tab" aria-selected="false">✦ Professor</button>
-      <button class="tab-btn" id="tabPgn" data-tab="pgn" role="tab" aria-selected="false">⇧ PGN</button>
-    </nav>
-    <div id="notice" class="notice" role="status">''',
-    "main tab navigation",
-)
-replace_html(
-    '''      <section class="panel">
+
+# Replace the whole content area with one analysis workspace: board and coach stay together.
+body_start = html.index('    <div id="notice" class="notice" role="status"></div>')
+footer_start = html.index('    <div class="footer-note">', body_start)
+footer_end = html.index('</div>', footer_start) + len('</div>')
+body = r'''    <div id="notice" class="notice" role="status"></div>
+
+    <main class="workspace">
+      <section class="panel board-panel">
         <div class="panel-head">
-          <div><div class="eyebrow">Mesa de jogo</div><h2>Tabuleiro</h2></div>''',
-    '''      <section class="panel tab-panel active" data-tab-panel="partida" id="partidaPanel">
-        <div class="panel-head">
-          <div><div class="eyebrow">Mesa de jogo</div><h2>Tabuleiro</h2></div>''',
-    "partida tab panel",
-)
-replace_html(
-    '''        <div class="board-topline">
-          <div><span class="eyebrow">POSIÇÃO ATUAL</span><strong id="boardPositionLabel">Posição inicial</strong></div>''',
-    '''        <div class="player-strip" aria-label="Jogadores da partida">
+          <div><div class="eyebrow">SUA PARTIDA</div><h2>Tabuleiro</h2></div>
+          <span id="turnLabel" class="turn-label">Brancas jogam</span>
+        </div>
+
+        <div class="player-strip" aria-label="Jogadores">
           <div class="player-card">
             <span class="player-piece white">♔</span>
-            <span style="min-width:0"><span id="whitePlayerName" class="player-name">Brancas</span><span class="player-caption">Jogam de brancas</span></span>
+            <span style="min-width:0"><span id="whitePlayerName" class="player-name">Brancas</span><span class="player-caption">Brancas</span></span>
           </div>
           <div class="player-card">
             <span class="player-piece black">♚</span>
-            <span style="min-width:0"><span id="blackPlayerName" class="player-name">Pretas</span><span class="player-caption">Jogam de pretas</span></span>
+            <span style="min-width:0"><span id="blackPlayerName" class="player-name">Pretas</span><span class="player-caption">Pretas</span></span>
           </div>
         </div>
-        <div id="gameMeta" class="game-meta">Partida local</div>
+        <div id="gameMeta" class="game-meta">Partida local · importe um PGN para ver os nomes</div>
+
         <div class="board-topline">
-          <div><span class="eyebrow">POSIÇÃO ATUAL</span><strong id="boardPositionLabel">Posição inicial</strong></div>''',
-    "players above board",
-)
-replace_html(
-    '''      <section class="panel">
+          <div><span class="eyebrow">POSIÇÃO ATUAL</span><strong id="boardPositionLabel">Posição inicial</strong></div>
+          <span id="boardPositionCount" class="board-count">0 / 0 lances</span>
+        </div>
+        <div class="board-wrap"><div id="board" aria-label="Tabuleiro de xadrez"></div></div>
+        <div id="promotionBox" class="promotion"><span>Promover peão para:</span></div>
+
+        <div class="board-tools">
+          <div class="button-row">
+            <button class="btn" id="undoBtn">↶ Desfazer</button>
+            <button class="btn" id="resetBtn">↻ Início</button>
+          </div>
+          <button class="btn ghost" id="flipBtn">⇅ Virar tabuleiro</button>
+        </div>
+        <div class="timeline-toolbar" aria-label="Navegação da partida">
+          <button class="btn ghost" id="goStartBtn" title="Ir ao início" aria-label="Ir ao início">|◀</button>
+          <button class="btn ghost" id="prevMoveBtn" title="Lance anterior" aria-label="Lance anterior">◀</button>
+          <span id="timelinePosition" class="timeline-position">0 / 0</span>
+          <button class="btn ghost" id="nextMoveBtn" title="Próximo lance" aria-label="Próximo lance">▶</button>
+          <button class="btn ghost" id="goEndBtn" title="Ir ao fim" aria-label="Ir ao fim">▶|</button>
+        </div>
+        <div class="move-history">
+          <div class="move-history-head"><span class="eyebrow">HISTÓRICO DE LANCES</span><span id="moveCount" class="muted" style="font-size:11px">0 lances</span></div>
+          <div id="moveList" class="move-list"><div class="empty-history">Importe um PGN ou faça seus primeiros lances.</div></div>
+        </div>
+      </section>
+
+      <section class="panel coach-panel">
         <div class="panel-head">
-          <div><div class="eyebrow">Motor de análise</div><h2>Posição atual</h2></div>''',
-    '''      <section class="panel tab-panel" data-tab-panel="professor" id="professorPanel">
-        <div class="panel-head">
-          <div><div class="eyebrow">Seu treinador particular</div><h2>Professor de partida</h2></div>''',
-    "professor tab panel",
-)
-replace_html(
-    '''        <div class="analysis-card">''',
-    '''        <div class="coach-card" id="coachDetail">
-          <div class="coach-empty">Faça um lance ou selecione um movimento do histórico. Vou explicar o que foi bom, o que poderia melhorar e qual continuação o motor recomenda.</div>
+          <div><div class="eyebrow">ANÁLISE DA PARTIDA</div><h2>Seu professor</h2></div>
+          <span id="depthLabel" class="muted" style="font-size:11px">Stockfish —</span>
         </div>
-        <div class="coach-actions">
-          <button id="coachCurrentMoveBtn" class="btn primary">Analisar lance selecionado</button>
-          <button id="showCoachMoveBtn" class="btn" disabled>Mostrar sugestão no tabuleiro</button>
-        </div>
-        <div class="coach-speed">
-          <label for="coachSpeed">Tempo do professor por posição</label>
-          <select id="coachSpeed">
-            <option value="450">Rápido · 0,45 s</option>
-            <option value="750" selected>Equilibrado · 0,75 s</option>
-            <option value="1200">Detalhado · 1,2 s</option>
-          </select>
-        </div>
-        <div class="analysis-card">''',
-    "coach detail card",
-)
-replace_html(
-    '''        <details>
-          <summary>Importar partida em PGN</summary>
-          <div class="details-body">
-            <textarea id="pgnInput" spellcheck="false" placeholder="Cole aqui o PGN da partida…&#10;&#10;Exemplo:&#10;1. e4 e5 2. Nf3 Nc6 3. Bc4"></textarea>
-            <div class="details-actions">
-              <button id="loadPgnBtn" class="btn primary">Carregar PGN</button>
-              <button id="exportPgnBtn" class="btn">Copiar PGN atual</button>
+
+        <div class="coach-shell" aria-live="polite">
+          <div class="coach-profile">
+            <div class="coach-avatar" aria-label="Cavalo, mascote do Mestre Xeque">♞</div>
+            <div class="coach-id">
+              <small>SEU PROFESSOR DE XADREZ</small>
+              <strong>Mestre Xeque</strong>
+              <span>Vou olhar a partida com você, lance por lance.</span>
             </div>
-            <div class="small-note">Nesta versão, o PGN é carregado para revisão e os lances podem ser reproduzidos no tabuleiro. O PGN não é enviado a nenhum servidor.</div>
+          </div>
+          <div class="coach-bubble">
+            <div class="coach-verdict">
+              <span id="coachVerdict" class="tag">Pronto para analisar</span>
+              <span id="coachPly" class="coach-ply">Nenhum lance selecionado</span>
+            </div>
+            <strong id="coachTitle" class="coach-title">Vamos estudar sua partida!</strong>
+            <p id="coachText" class="coach-text">Importe um PGN e toque em “Analisar partida”. Vou avaliar os lances, explicar os momentos importantes e mostrar alternativas no tabuleiro.</p>
+            <div class="coach-alternative">
+              <small>O que eu recomendo</small>
+              <strong id="coachAlternative">Aguardando análise</strong>
+            </div>
+            <div id="coachLine" class="coach-line">A sequência sugerida vai aparecer aqui.</div>
+            <div class="coach-actions">
+              <button id="coachShowMoveBtn" class="btn" disabled>Mostrar melhor lance no tabuleiro</button>
+              <button id="coachPrevBtn" class="btn ghost" disabled>← Anterior</button>
+              <button id="coachNextBtn" class="btn ghost" disabled>Próximo →</button>
+            </div>
+          </div>
+          <div class="coach-hint">O professor usa as avaliações do Stockfish e sinais da posição. As explicações são didáticas, mas não substituem a conferência das variantes.</div>
+        </div>
+
+        <div class="analysis-card">
+          <div class="eval-row">
+            <div><div id="evalValue" class="eval-value">—</div><div id="evalCaption" class="eval-caption">A avaliação aparecerá depois da análise.</div></div>
+            <div id="evalSide" class="eyebrow">Stockfish</div>
+          </div>
+          <div class="eval-bar"><div id="evalFill" class="eval-fill"></div></div>
+          <div class="bestmove">
+            <div><div class="eyebrow">MELHOR LANCE DA POSIÇÃO</div><strong id="bestMove">—</strong><br><small id="bestMoveUci">Aguardando análise</small></div>
+            <span id="bestMoveBadge" class="tag good" style="display:none">Sugestão</span>
+          </div>
+          <div id="pvLine" class="pv">A variante principal aparecerá aqui.</div>
+          <div class="bestmove-actions"><button id="applyBestMoveBtn" class="btn" disabled>Jogar a sugestão no tabuleiro</button></div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>Como analisar</span><span class="muted" style="font-size:10px">Escolha a velocidade</span></div>
+          <div class="analysis-options">
+            <div class="review-options">
+              <label for="positionSpeed">Análise de uma posição</label>
+              <select id="positionSpeed">
+                <option value="900">Rápida · 1 segundo</option>
+                <option value="1600" selected>Equilibrada · 1,6 s</option>
+                <option value="3000">Detalhada · 3 segundos</option>
+              </select>
+            </div>
+            <div class="review-options">
+              <label for="reviewSpeed">Partida inteira · por posição</label>
+              <select id="reviewSpeed">
+                <option value="120">Rápida · 120 ms</option>
+                <option value="250" selected>Equilibrada · 250 ms</option>
+                <option value="450">Detalhada · 450 ms</option>
+              </select>
+            </div>
+          </div>
+          <div class="action-stack">
+            <button id="analyzePositionBtn" class="btn">Analisar posição</button>
+            <button id="analyzeGameBtn" class="btn primary">Analisar partida e chamar o professor</button>
+          </div>
+          <div id="progressWrap" class="progress-wrap">
+            <div class="progress-meta"><span id="progressLabel">Preparando análise…</span><span id="progressCount">0%</span></div>
+            <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+            <div style="margin-top:8px"><button id="stopBtn" class="btn ghost" style="padding:6px 9px">Parar análise</button></div>
+          </div>
+        </div>
+
+        <div class="section report">
+          <div class="section-title"><span>Resumo da revisão</span><span class="muted" style="font-size:10px">Momentos importantes</span></div>
+          <div id="report" class="report-placeholder">Depois da análise, o resumo e os momentos críticos da partida aparecerão aqui. Toque em um lance para o professor explicar.</div>
+        </div>
+
+        <details class="pgn-import">
+          <summary>Importar ou exportar PGN</summary>
+          <div class="details-body">
+            <textarea id="pgnInput" spellcheck="false" placeholder="[White &quot;Jogador das brancas&quot;]&#10;[Black &quot;Jogador das pretas&quot;]&#10;&#10;1. e4 e5 2. Nf3 Nc6 3. Bc4"></textarea>
+            <div class="details-actions pgn-tools">
+              <button id="loadPgnBtn" class="btn primary">Carregar PGN</button>
+              <button id="choosePgnFileBtn" class="btn">Escolher arquivo .pgn</button>
+              <button id="exportPgnBtn" class="btn">Copiar PGN atual</button>
+              <input id="pgnFileInput" class="pgn-file-input" type="file" accept=".pgn,text/plain"/>
+            </div>
+            <p class="pgn-help">Cole o texto PGN ou escolha um arquivo .pgn. Os nomes são lidos das etiquetas White e Black, quando existem. A partida é processada no próprio aparelho.</p>
           </div>
         </details>
       </section>
     </main>
-    <div class="footer-note">XadrezLab v0.5.0 · Stockfish.js + chess.js · Suas partidas ficam no seu dispositivo.</div>''',
-    '''      </section>
-      <section class="panel tab-panel pgn-panel" data-tab-panel="pgn" id="pgnPanel">
-        <div class="pgn-panel-head">
-          <div class="eyebrow">Carregar ou compartilhar uma partida</div>
-          <h2 style="margin:4px 0 8px">Importar PGN</h2>
-          <p class="pgn-explainer">Cole o PGN completo abaixo. O XadrezLab também lê os nomes dos jogadores nos cabeçalhos White e Black e os mostra na aba Partida. A partida permanece no aparelho.</p>
-        </div>
-        <textarea id="pgnInput" spellcheck="false" placeholder="Cole aqui o PGN da partida…&#10;&#10;Exemplo:&#10;[White &quot;Jogador 1&quot;]&#10;[Black &quot;Jogador 2&quot;]&#10;&#10;1. e4 e5 2. Nf3 Nc6 3. Bc4"></textarea>
-        <div class="details-actions">
-          <button id="loadPgnBtn" class="btn primary">Carregar PGN</button>
-          <button id="exportPgnBtn" class="btn">Copiar PGN atual</button>
-        </div>
-        <div class="small-note">Os nomes, o evento e outras informações são lidos dos cabeçalhos PGN. Se eles não existirem, aparecem os nomes genéricos Brancas e Pretas.</div>
-      </section>
-    </main>
-    <div class="footer-note">XadrezLab v0.6.0 · Stockfish.js + chess.js · Suas partidas ficam no seu dispositivo.</div>''',
-    "separate PGN tab and version",
+    <div class="footer-note">XadrezLab v0.7.0 · Tabuleiro + professor integrados · Stockfish local.</div>'''
+html = html[:body_start] + body + html[footer_end:]
+
+replace_html(
+    '<div class="subhead">Análise inteligente · versão 0.5.0</div>',
+    '<div class="subhead">Análise guiada · versão 0.7.0</div>',
+    "versão no cabeçalho atualizada",
 )
 
+# State for imported player names, completed review and the coach arrow.
 replace_html(
     '''    let moveTimeline = [];
     let currentPly = 0;''',
     '''    let moveTimeline = [];
     let currentPly = 0;
     let gameHeaders = {};
-    let coachResult = null;
+    let reviewRows = [];
+    let selectedReviewPly = 0;
     let coachArrow = null;
-    let coachRequestId = 0;
-    let coachRunnerActive = false;
-    let pendingCoachPly = 0;
     let engineStopping = false;''',
-    "player and coach state",
+    "review and coach state",
 )
+
+# Player labels are sourced from real PGN headers, never guessed.
 replace_html(
     '''    function updateTurnLabel() {
       const turn = game.turn();
@@ -224,43 +310,89 @@ replace_html(
       $("turnLabel").textContent = text;
     }
 
-    function cleanHeaderName(value, fallback) {
+    function headerPlayer(value, fallback) {
       return value && value !== "?" && value !== "-" ? String(value) : fallback;
     }
 
     function updatePlayerStrip() {
       const headers = gameHeaders || {};
-      $("whitePlayerName").textContent = cleanHeaderName(headers.White, "Brancas");
-      $("blackPlayerName").textContent = cleanHeaderName(headers.Black, "Pretas");
-      const event = cleanHeaderName(headers.Event, "");
-      const site = cleanHeaderName(headers.Site, "");
-      const date = cleanHeaderName(headers.Date, "");
-      const meta = [event, site, date].filter(value => value && !/^\\?+$/.test(value)).join(" · ");
-      $("gameMeta").textContent = meta || "Partida local · nomes genéricos quando o PGN não os informa";
+      $("whitePlayerName").textContent = headerPlayer(headers.White, "Brancas");
+      $("blackPlayerName").textContent = headerPlayer(headers.Black, "Pretas");
+      const meta = [headers.Event, headers.Site, headers.Date]
+        .filter(value => value && value !== "?" && !/^\\?+$/.test(String(value)))
+        .join(" · ");
+      $("gameMeta").textContent = meta || "Partida local · importe um PGN para mostrar os nomes";
+    }
+
+    function setCoachEmpty(title, message, verdict = "Aguardando") {
+      $("coachVerdict").textContent = verdict;
+      $("coachVerdict").className = "tag";
+      $("coachPly").textContent = "Nenhum lance selecionado";
+      $("coachTitle").textContent = title;
+      $("coachText").textContent = message;
+      $("coachAlternative").textContent = "Aguardando análise";
+      $("coachLine").textContent = "A sequência sugerida vai aparecer aqui.";
+      $("coachShowMoveBtn").disabled = true;
+      $("coachPrevBtn").disabled = true;
+      $("coachNextBtn").disabled = true;
+    }
+
+    function renderCoachMove(row) {
+      if (!row) {
+        setCoachEmpty("Vamos estudar sua partida!", "Importe um PGN e toque em “Analisar partida”. Vou avaliar cada lance e explicar as alternativas.");
+        return;
+      }
+      const player = headerPlayer(row.color === "w" ? gameHeaders.White : gameHeaders.Black, row.color === "w" ? "Brancas" : "Pretas");
+      const label = row.number + (row.color === "w" ? "." : "…") + " " + row.san;
+      $("coachVerdict").textContent = row.classification.label;
+      $("coachVerdict").className = "tag " + row.classification.style;
+      $("coachPly").textContent = "Lance " + row.ply + " de " + reviewRows.length;
+      $("coachTitle").textContent = player + " · " + label;
+      $("coachText").textContent = row.explanation;
+      $("coachAlternative").textContent = row.bestSan || "—";
+      $("coachLine").textContent = row.pvText ? "Continuação sugerida: " + row.pvText : "Confira a alternativa destacada no tabuleiro.";
+      $("coachShowMoveBtn").disabled = !row.bestUci || row.bestUci === "(none)" || row.bestUci === "0000";
+      $("coachPrevBtn").disabled = row.ply <= 1;
+      $("coachNextBtn").disabled = row.ply >= reviewRows.length;
+    }
+
+    function selectReviewMove(ply) {
+      const index = Math.max(1, Math.min(reviewRows.length, Number(ply) || 1));
+      const row = reviewRows[index - 1];
+      if (!row) return;
+      selectedReviewPly = index;
+      coachArrow = row.bestUci && row.bestUci.length >= 4
+        ? { from: row.bestUci.slice(0, 2), to: row.bestUci.slice(2, 4), ply: index }
+        : null;
+      goToPly(index - 1);
+      renderCoachMove(row);
+      $("coachPrevBtn").disabled = index <= 1;
+      $("coachNextBtn").disabled = index >= reviewRows.length;
+      $("coachShowMoveBtn").disabled = !row.bestUci || row.bestUci === "(none)" || row.bestUci === "0000";
+    }
+
+    function showCoachMoveOnBoard() {
+      const row = reviewRows[selectedReviewPly - 1];
+      if (!row || !row.bestUci || row.bestUci.length < 4) return;
+      coachArrow = { from: row.bestUci.slice(0, 2), to: row.bestUci.slice(2, 4), ply: row.ply };
+      goToPly(row.ply - 1);
+      $("board").scrollIntoView({ behavior: "smooth", block: "center" });
+      setNotice("A seta mostra a melhor alternativa antes do lance " + row.ply + ".", "info");
+    }
+
+    function jumpToMove(ply) {
+      if (reviewRows.length) selectReviewMove(ply);
+      else goToPly(ply);
     }''',
-    "player metadata display",
+    "player and coach helpers",
 )
-replace_html(
-    '''      const targets = selected ? game.moves({ square: selected, verbose: true }) : [];
-      const targetSquares = new Set(targets.map(m => m.to));''',
-    '''      const targets = selected ? game.moves({ square: selected, verbose: true }) : [];
-      const targetSquares = new Set(targets.map(m => m.to));
-      const visibleCoachArrow = coachArrow && currentPly === coachArrow.ply - 1 ? coachArrow : null;''',
-    "coach arrow visibility",
-)
-replace_html(
-    '''          if (last && (last.from === square || last.to === square)) button.classList.add("last");
-          if (selected === square) button.classList.add("selected");''',
-    '''          if (last && (last.from === square || last.to === square)) button.classList.add("last");
-          if (selected === square) button.classList.add("selected");
-          if (visibleCoachArrow && visibleCoachArrow.from === square) button.classList.add("coach-from");
-          if (visibleCoachArrow && visibleCoachArrow.to === square) button.classList.add("coach-to");''',
-    "coach arrow square highlights",
-)
+
+# Draw the coach's best-move arrow over the same board that shows the reviewed position.
 replace_html(
     '''      renderMoveList();
-      updateTurnLabel();''',
-    '''      if (visibleCoachArrow) {
+      updateTurnLabel();
+      $("undoBtn").disabled = currentPly === 0;''',
+    '''      if (coachArrow) {
         const svgNS = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(svgNS, "svg");
         svg.setAttribute("viewBox", "0 0 800 800");
@@ -279,10 +411,10 @@ replace_html(
         marker.appendChild(head);
         defs.appendChild(marker);
         svg.appendChild(defs);
-        const colFrom = files.indexOf(visibleCoachArrow.from[0]);
-        const rowFrom = ranks.indexOf(visibleCoachArrow.from[1]);
-        const colTo = files.indexOf(visibleCoachArrow.to[0]);
-        const rowTo = ranks.indexOf(visibleCoachArrow.to[1]);
+        const colFrom = files.indexOf(coachArrow.from[0]);
+        const rowFrom = ranks.indexOf(coachArrow.from[1]);
+        const colTo = files.indexOf(coachArrow.to[0]);
+        const rowTo = ranks.indexOf(coachArrow.to[1]);
         if (colFrom >= 0 && rowFrom >= 0 && colTo >= 0 && rowTo >= 0) {
           const line = document.createElementNS(svgNS, "line");
           line.setAttribute("x1", String(colFrom * 100 + 50));
@@ -293,55 +425,259 @@ replace_html(
           line.setAttribute("stroke-width", "13");
           line.setAttribute("stroke-linecap", "round");
           line.setAttribute("marker-end", "url(#coachArrowHead)");
-          line.setAttribute("opacity", ".94");
+          line.setAttribute("opacity", ".95");
           svg.appendChild(line);
         }
         boardEl.appendChild(svg);
       }
       renderMoveList();
       updateTurnLabel();
-      updatePlayerStrip();''',
-    "draw suggested move on board",
+      updatePlayerStrip();
+      $("undoBtn").disabled = currentPly === 0;''',
+    "coach arrow and player header in board render",
+)
+
+replace_html(
+    '''        currentPly = moveTimeline.length;
+        selected = null;
+        $("promotionBox").style.display = "none";
+        clearEvaluation();
+        renderBoard();''',
+    '''        currentPly = moveTimeline.length;
+        selected = null;
+        reviewRows = [];
+        selectedReviewPly = 0;
+        coachArrow = null;
+        $("promotionBox").style.display = "none";
+        clearEvaluation();
+        setCoachEmpty("Novo lance na partida", "Quando quiser revisar, toque em “Analisar partida e chamar o professor”.");
+        renderBoard();''',
+    "invalidate stale review after manual move",
+)
+
+# Review navigation selects an analysed move and shows the position before it.
+replace_html(
+    '''        white.className = "move-san" + (currentPly === i + 1 ? " active" : "");''',
+    '''        white.className = "move-san" + ((reviewRows.length ? selectedReviewPly === i + 1 : currentPly === i + 1) ? " active selected-review" : "");
+        if (reviewRows[i] && reviewRows[i].loss >= 70) white.classList.add("review-error");''',
+    "white move selected state",
 )
 replace_html(
-    '''    function goToPly(ply) {
-      if (activeSearch) stopAnalysis();''',
-    '''    function goToPly(ply, skipCoach = false) {
-      if (activeSearch) stopAnalysis();''',
-    "navigation supports coach",
+    '''        white.addEventListener("click", () => goToPly(i + 1));''',
+    '''        white.addEventListener("click", () => jumpToMove(i + 1));''',
+    "white move navigation",
 )
 replace_html(
-    '''      const active = $("moveList").querySelector(".move-san.active");
-      if (active) active.scrollIntoView({ block: "nearest" });
-    }''',
-    '''      const active = $("moveList").querySelector(".move-san.active");
-      if (active) active.scrollIntoView({ block: "nearest" });
-      if (!skipCoach) requestCoachForPly(target);
-    }''',
-    "auto coach when selecting history move",
+    '''        black.className = "move-san" + (moveTimeline[i + 1] && currentPly === i + 2 ? " active" : "");''',
+    '''        black.className = "move-san" + (moveTimeline[i + 1] && (reviewRows.length ? selectedReviewPly === i + 2 : currentPly === i + 2) ? " active selected-review" : "");
+        if (reviewRows[i + 1] && reviewRows[i + 1].loss >= 70) black.classList.add("review-error");''',
+    "black move selected state",
 )
 replace_html(
-    '''        clearEvaluation();
+    '''          black.addEventListener("click", () => goToPly(i + 2));''',
+    '''          black.addEventListener("click", () => jumpToMove(i + 2));''',
+    "black move navigation",
+)
+
+# Keep a completed analysis for every move so the coach can explain any selected move.
+replace_html(
+    '''            before: move.before,
+            after: move.after,
+            evalBeforeWhite,
+            evalAfterWhite
+          };''',
+    '''            before: move.before,
+            after: move.after,
+            evalBeforeWhite,
+            evalAfterWhite,
+            bestUci: before.bestmove,
+            pvText: before.pv && before.pv.length ? pvToSan(move.before, before.pv) : moveToSan(move.before, before.bestmove)
+          };''',
+    "store coach variation per move",
+)
+replace_html(
+    '''        renderReport(rows);
+        updateEvalDisplay(evaluations[evaluations.length - 1], positions[positions.length - 1]);
+        updateProgress(positions.length, positions.length, "Revisão concluída");''',
+    '''        reviewRows = rows;
+        selectedReviewPly = 0;
+        renderReport(rows);
+        if (rows.length) selectReviewMove(1);
+        updateEvalDisplay(evaluations[0], positions[0]);
+        updateProgress(positions.length, positions.length, "Revisão concluída · professor pronto");
+        setNotice("Análise concluída. Toque nos lances do histórico para ver a explicação do Mestre Xeque.", "info");''',
+    "populate move-by-move coach",
+)
+
+replace_html(
+    '''          if (ply) {
+            goToPly(ply);
+            $("board").scrollIntoView({ behavior: "smooth", block: "center" });
+          }''',
+    '''          if (ply) {
+            selectReviewMove(ply);
+            $("board").scrollIntoView({ behavior: "smooth", block: "center" });
+          }''',
+    "report row opens integrated coach",
+)
+
+# Import starts from the initial position, records the PGN tags and resets stale coach data.
+start = html.index("    function loadPgn() {")
+end = html.index("    async function copyPgn() {", start)
+html = html[:start] + '''    function loadPgn() {
+      if (activeSearch) stopAnalysis();
+      const pgn = $("pgnInput").value.replace(/^\\\\uFEFF/, "").trim();
+      if (!pgn) { setNotice("Cole um PGN ou escolha um arquivo antes de carregar."); return; }
+      try {
+        const importedGame = new Chess();
+        importedGame.loadPgn(pgn, { strict: false });
+        const importedMoves = importedGame.history({ verbose: true });
+        initialFen = importedMoves.length ? importedMoves[0].before : importedGame.fen();
+        moveTimeline = importedMoves.map(moveRecord);
+        gameHeaders = importedGame.header();
+        game = new Chess(initialFen);
+        currentPly = 0;
+        selected = null;
+        reviewRows = [];
+        selectedReviewPly = 0;
+        coachArrow = null;
+        lastEngineResult = null;
+        clearEvaluation();
+        $("report").className = "report-placeholder";
+        $("report").textContent = "PGN carregado. Agora toque em “Analisar partida e chamar o professor” para revisar todos os lances.";
+        setCoachEmpty("Partida carregada!", "Encontrei " + moveTimeline.length + " lances. Toque em “Analisar partida” e vou explicar as escolhas feitas ao longo do jogo.", "Pronto");
         renderBoard();
+        setNotice("PGN carregado: " + moveTimeline.length + " lances. Jogadores: " +
+          headerPlayer(gameHeaders.White, "Brancas") + " × " + headerPlayer(gameHeaders.Black, "Pretas") + ".", "info");
       } catch (error) {
-        setNotice("Esse lance não é legal. Escolha uma casa destacada.");''',
-    '''        clearEvaluation();
-        renderBoard();
-        requestCoachForPly(currentPly);
-      } catch (error) {
-        setNotice("Esse lance não é legal. Escolha uma casa destacada.");''',
-    "auto coach after played move",
-)
+        setNotice("Não consegui interpretar o PGN: " + (error?.message || "notação inválida") + ". Confira o texto e tente novamente.");
+      }
+    }
+
+''' + html[end:]
+
+# Add PGN file selection with UTF-8 decoding, while keeping paste/import available.
 replace_html(
-    '''        clearEvaluation();
+    '''      document.querySelector("details").open = true;''',
+    '''      document.querySelector("details").open = true;''',
+    "retain PGN details fallback",
+)
+
+# Bind controls defensively: one missing optional control must never disable PGN import or the board.
+start = html.index("    function connectControls() {")
+end = html.index("\\n    try {\\n      const module = await import(CHESS_MODULE_URL);", start)
+html = html[:start] + '''    function connectControls() {
+      const bind = (id, handler) => {
+        const element = $(id);
+        if (!element) {
+          console.warn("Controle não encontrado e ignorado:", id);
+          return;
+        }
+        element.addEventListener("click", handler);
+      };
+
+      bind("undoBtn", () => goToPly(currentPly - 1));
+      bind("resetBtn", () => {
+        reviewRows = [];
+        selectedReviewPly = 0;
+        coachArrow = null;
+        goToPly(0);
+        setCoachEmpty("Partida reiniciada", "Faça os lances ou importe um PGN e peça uma revisão completa.");
+        $("report").className = "report-placeholder";
+        $("report").textContent = "A análise anterior foi limpa. Faça uma nova revisão quando estiver pronto.";
+        setNotice("Tabuleiro voltou ao início da partida.", "info");
+      });
+      bind("goStartBtn", () => {
+        selectedReviewPly = 0;
+        coachArrow = null;
+        goToPly(0);
+        if (reviewRows.length) setCoachEmpty("Início da partida", "Escolha um lance no histórico para ver a análise do professor.");
+      });
+      bind("prevMoveBtn", () => reviewRows.length
+        ? selectReviewMove(Math.max(1, (selectedReviewPly || 1) - 1))
+        : goToPly(currentPly - 1));
+      bind("nextMoveBtn", () => reviewRows.length
+        ? selectReviewMove(Math.min(reviewRows.length, (selectedReviewPly || 0) + 1))
+        : goToPly(currentPly + 1));
+      bind("goEndBtn", () => reviewRows.length
+        ? selectReviewMove(reviewRows.length)
+        : goToPly(moveTimeline.length));
+      bind("flipBtn", () => { flipped = !flipped; renderBoard(); });
+      bind("importShortcut", () => {
+        const details = document.querySelector(".pgn-import");
+        if (details) {
+          details.open = true;
+          details.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        $("pgnInput").focus();
+      });
+      bind("applyBestMoveBtn", applyBestMove);
+      bind("coachShowMoveBtn", showCoachMoveOnBoard);
+      bind("coachPrevBtn", () => selectReviewMove(selectedReviewPly - 1));
+      bind("coachNextBtn", () => selectReviewMove(selectedReviewPly + 1));
+      bind("analyzePositionBtn", analyzeCurrentPosition);
+      bind("analyzeGameBtn", analyzeWholeGame);
+      bind("stopBtn", stopAnalysis);
+      bind("loadPgnBtn", loadPgn);
+      bind("choosePgnFileBtn", () => $("pgnFileInput").click());
+      bind("exportPgnBtn", copyPgn);
+
+      const fileInput = $("pgnFileInput");
+      if (fileInput) {
+        fileInput.addEventListener("change", () => {
+          const file = fileInput.files && fileInput.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            $("pgnInput").value = String(reader.result || "");
+            loadPgn();
+            fileInput.value = "";
+          };
+          reader.onerror = () => setNotice("Não consegui ler esse arquivo. Tente colar o texto PGN.");
+          reader.readAsText(file, "UTF-8");
+        });
+      }
+    }
+''' + html[end:]
+
+replace_html(
+    '''      moveTimeline = [];
+      currentPly = 0;
+      connectControls();
+      renderBoard();''',
+    '''      moveTimeline = [];
+      currentPly = 0;
+      gameHeaders = game.header();
+      connectControls();
+      renderBoard();
+      setCoachEmpty("Olá! Eu sou o Mestre Xeque.", "Importe uma partida ou jogue no tabuleiro. Quando pedir a análise, vou comentar os lances e mostrar as alternativas.");''',
+    "initialize coach and player metadata",
+)
+
+# Keep reset/alternate line actions consistent with a new position.
+replace_html(
+    '''        moveTimeline.push(moveRecord(history[history.length - 1]));
+        currentPly = moveTimeline.length;
+        selected = null;
+        $("promotionBox").style.display = "none";
+        clearEvaluation();
         renderBoard();
         setNotice("Melhor lance aplicado: " + applied.san + ". Agora é a vez do adversário.", "info");''',
-    '''        clearEvaluation();
+    '''        moveTimeline.push(moveRecord(history[history.length - 1]));
+        currentPly = moveTimeline.length;
+        selected = null;
+        reviewRows = [];
+        selectedReviewPly = 0;
+        coachArrow = null;
+        $("promotionBox").style.display = "none";
+        clearEvaluation();
+        setCoachEmpty("Alternativa aplicada", "O melhor lance foi jogado no tabuleiro. Faça a resposta ou peça uma nova análise.");
         renderBoard();
-        requestCoachForPly(currentPly);
         setNotice("Melhor lance aplicado: " + applied.san + ". Agora é a vez do adversário.", "info");''',
-    "auto coach after applying engine move",
+    "clear coach after applying engine move",
 )
+
+# Correctly track a search that is explicitly stopped, so a late bestmove is not mistaken for a new search.
 replace_html(
     '''        if (line.startsWith("bestmove ") && activeSearch) {
           const search = activeSearch;''',
@@ -351,300 +687,43 @@ replace_html(
         }
         if (line.startsWith("bestmove ") && activeSearch) {
           const search = activeSearch;''',
-    "discard bestmove from stopped search",
+    "ignore bestmove from cancelled search",
 )
 replace_html(
     '''        if (!engineReady || !worker) { reject(new Error("O Stockfish ainda está carregando.")); return; }
         if (activeSearch) { reject(new Error("Já existe uma análise em andamento.")); return; }''',
     '''        if (!engineReady || !worker) { reject(new Error("O Stockfish ainda está carregando.")); return; }
-        if (engineStopping) { reject(new Error("O motor está encerrando a análise anterior.")); return; }
+        if (engineStopping) { reject(new Error("O motor está encerrando a análise anterior. Tente novamente em um instante.")); return; }
         if (activeSearch) { reject(new Error("Já existe uma análise em andamento.")); return; }''',
-    "guard engine stopping",
+    "guard search while stopping",
 )
 replace_html(
-    '''    function stopAnalysis() {
-      analysisCancelled = true;
-      if (worker && activeSearch) {
+    '''          activeSearch = null;
+          try { worker.postMessage("stop"); } catch (_) {}
+          reject(new Error("O Stockfish demorou demais nesta posição. Tente novamente."));''',
+    '''          activeSearch = null;
+          engineStopping = true;
+          try { worker.postMessage("stop"); } catch (_) {}
+          reject(new Error("O Stockfish demorou demais nesta posição. Tente novamente."));''',
+    "mark timed out search as stopping",
+)
+replace_html(
+    '''      if (worker && activeSearch) {
         worker.postMessage("stop");''',
-    '''    function stopAnalysis() {
-      analysisCancelled = true;
-      coachRequestId++;
-      pendingCoachPly = 0;
-      if (worker && activeSearch) {
+    '''      if (worker && activeSearch) {
         engineStopping = true;
         worker.postMessage("stop");''',
-    "cancel running coach and mark engine stopping",
+    "mark cancelled search as stopping",
 )
-replace_html(
-    '''    async function analyzeCurrentPosition() {
-      setNotice("");''',
-    '''    async function analyzeCurrentPosition() {
-      analysisCancelled = false;
-      setNotice("");''',
-    "reset cancellation before position search",
-)
-replace_html(
-    '''      $("report").querySelectorAll(".review-table tbody tr").forEach(row => {
-        row.classList.add("review-row");
-        row.addEventListener("click", () => {
-          const ply = Number(row.dataset.ply);
-          if (ply) {
-            goToPly(ply);
-            $("board").scrollIntoView({ behavior: "smooth", block: "center" });
-          }
-        });
-      });''',
-    '''      $("report").querySelectorAll(".review-table tbody tr").forEach(row => {
-        row.classList.add("review-row");
-        row.addEventListener("click", () => {
-          const ply = Number(row.dataset.ply);
-          if (ply) {
-            switchTab("partida");
-            goToPly(ply);
-            $("board").scrollIntoView({ behavior: "smooth", block: "center" });
-          }
-        });
-      });''',
-    "report jump returns to partida tab",
-)
-replace_html(
-    '''        currentPly = moveTimeline.length;
-        game = next;
-        selected = null;
-        lastEngineResult = null;
-        $("report").className = "report-placeholder";
-        $("report").textContent = "PGN carregado. Agora você pode revisar a partida inteira.";
-        renderBoard();
-        setNotice("PGN carregado com sucesso.", "info");''',
-    '''        currentPly = moveTimeline.length;
-        game = next;
-        gameHeaders = next.header();
-        selected = null;
-        lastEngineResult = null;
-        coachResult = null;
-        coachArrow = null;
-        $("report").className = "report-placeholder";
-        $("report").textContent = "PGN carregado. Selecione um lance para receber uma explicação ou revise a partida inteira.";
-        renderBoard();
-        switchTab("partida");
-        setCoachMessage("PGN carregado", "Selecione qualquer lance do histórico. O professor vai comparar a jogada feita com a melhor alternativa.");
-        if (currentPly > 0) requestCoachForPly(currentPly);
-        setNotice("PGN carregado com sucesso. Os nomes dos jogadores foram lidos dos cabeçalhos, quando disponíveis.", "info");''',
-    "PGN names and coach startup",
-)
-replace_html(
-    '''        $("pgnInput").value = game.pgn();
-        setNotice("Não consegui copiar automaticamente; coloquei o PGN no campo para você copiar manualmente.", "info");
-        document.querySelector("details").open = true;''',
-    '''        $("pgnInput").value = game.pgn();
-        setNotice("Não consegui copiar automaticamente; coloquei o PGN na aba PGN para você copiar manualmente.", "info");
-        switchTab("pgn");
-        $("pgnInput").focus();''',
-    "PGN fallback uses new tab",
-)
-replace_html(
-    '''      $("importShortcut").addEventListener("click", () => {
-        const details = document.querySelector("details");
-        details.open = true;
-        details.scrollIntoView({ behavior: "smooth", block: "center" });
-        $("pgnInput").focus();
-      });
-      $("applyBestMoveBtn").addEventListener("click", applyBestMove);''',
-    '''      $("importShortcut").addEventListener("click", () => {
-        switchTab("pgn");
-        $("pgnInput").focus();
-      });
-      document.querySelectorAll(".tab-btn").forEach(button => {
-        button.addEventListener("click", () => switchTab(button.dataset.tab));
-      });
-      $("openCoachBtn").addEventListener("click", () => switchTab("professor"));
-      $("manualCoachBtn").addEventListener("click", () => requestCoachForPly(currentPly, true));
-      $("coachCurrentMoveBtn").addEventListener("click", () => requestCoachForPly(currentPly, true));
-      $("showCoachMoveBtn").addEventListener("click", showCoachMoveOnBoard);
-      $("applyBestMoveBtn").addEventListener("click", applyBestMove);''',
-    "new tab and coach listeners",
-)
-replace_html(
-    '''      game = new Chess();
-      initialFen = game.fen();
-      moveTimeline = [];
-      currentPly = 0;
-      connectControls();''',
-    '''      game = new Chess();
-      initialFen = game.fen();
-      moveTimeline = [];
-      currentPly = 0;
-      gameHeaders = game.header();
-      connectControls();''',
-    "initialize default PGN headers",
-)
-helpers = '''    function switchTab(name) {
-      document.querySelectorAll("[data-tab-panel]").forEach(panel => {
-        const active = panel.dataset.tabPanel === name;
-        panel.classList.toggle("active", active);
-        panel.setAttribute("aria-hidden", active ? "false" : "true");
-      });
-      document.querySelectorAll(".tab-btn").forEach(button => {
-        const active = button.dataset.tab === name;
-        button.classList.toggle("active", active);
-        button.setAttribute("aria-selected", active ? "true" : "false");
-      });
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    function setCoachMessage(title, message, tag = "Professor") {
-      $("liveCoachVerdict").textContent = title;
-      $("liveCoachText").textContent = message;
-      $("liveCoachTag").textContent = tag;
-      $("liveCoachTag").className = "tag";
-      $("liveCoachAlternative").textContent = "A alternativa aparecerá depois da análise.";
-      $("coachDetail").innerHTML = '<div class="coach-empty">' + escapeHtml(message) + '</div>';
-      $("showCoachMoveBtn").disabled = true;
-    }
-
-    function renderCoachResult(result) {
-      const row = result.row;
-      const moveText = row.number + (row.color === "w" ? ". " : "… ") + row.san;
-      const player = cleanHeaderName(row.color === "w" ? gameHeaders.White : gameHeaders.Black, row.color === "w" ? "Brancas" : "Pretas");
-      $("liveCoachVerdict").textContent = player + " · " + row.classification.label;
-      $("liveCoachTag").textContent = row.classification.label;
-      $("liveCoachTag").className = "tag " + row.classification.style;
-      $("liveCoachText").textContent = moveText + ". " + result.explanation;
-      $("liveCoachAlternative").textContent = "O motor preferia " + row.bestSan + ".";
-      $("coachDetail").innerHTML =
-        '<span class="tag ' + row.classification.style + '">' + escapeHtml(row.classification.label) + '</span>' +
-        '<h3>' + escapeHtml(player + " — " + moveText) + '</h3>' +
-        '<p>' + escapeHtml(result.explanation) + '</p>' +
-        '<div class="coach-alternative"><strong>O que o motor recomendava</strong><span>' + escapeHtml(row.bestSan) + '</span></div>' +
-        '<div class="coach-line"><b>Continuação sugerida:</b> ' + escapeHtml(result.pvText || row.bestSan) + '</div>' +
-        '<div class="coach-note">Perda estimada: ' + row.loss + ' centipawns. A análise é uma estimativa do Stockfish; confira a posição e as ideias por trás da jogada, não apenas a etiqueta.</div>';
-      $("showCoachMoveBtn").disabled = !result.bestUci || result.bestUci === "(none)" || result.bestUci === "0000";
-    }
-
-    async function waitForCoachEngine(token) {
-      for (let i = 0; i < 35 && engineStopping; i++) {
-        if (token !== coachRequestId) return false;
-        await new Promise(resolve => setTimeout(resolve, 80));
-      }
-      return !engineStopping && token === coachRequestId;
-    }
-
-    async function performCoachForPly(ply, token) {
-      if (ply < 1 || ply > moveTimeline.length) return;
-      const move = moveTimeline[ply - 1];
-      const speed = Number($("coachSpeed").value || 750);
-      const idle = await waitForCoachEngine(token);
-      if (!idle) throw new Error("O motor ainda está encerrando a análise anterior.");
-      const before = await searchFen(move.before, 10, speed);
-      if (token !== coachRequestId) return;
-      const after = await searchFen(move.after, 10, Math.max(250, Math.round(speed * 0.6)));
-      if (token !== coachRequestId) return;
-      const playedUci = move.from + move.to + (move.promotion || "");
-      const loss = Math.max(0, Math.round(scoreAsCp(before.score) + scoreAsCp(after.score)));
-      const row = {
-        number: Math.floor((ply - 1) / 2) + 1,
-        color: move.color,
-        san: move.san,
-        bestSan: moveToSan(move.before, before.bestmove),
-        loss,
-        classification: classifyLoss(loss, playedUci, before.bestmove),
-        playedUci,
-        ply,
-        before: move.before,
-        after: move.after
-      };
-      let explanation;
-      if (playedUci && playedUci === before.bestmove) {
-        explanation = "Excelente! Você encontrou o melhor lance indicado pelo motor nesta posição. A jogada mantém a avaliação e segue a continuação mais forte que o Stockfish encontrou.";
-      } else {
-        explanation = explainReviewedMove(row, before.bestmove, after.bestmove);
-      }
-      coachResult = {
-        row,
-        bestUci: before.bestmove,
-        pvText: before.pv && before.pv.length ? pvToSan(move.before, before.pv) : row.bestSan,
-        explanation
-      };
-      renderCoachResult(coachResult);
-    }
-
-    async function runCoachQueue() {
-      if (coachRunnerActive) return;
-      coachRunnerActive = true;
-      $("manualCoachBtn").disabled = true;
-      $("coachCurrentMoveBtn").disabled = true;
-      try {
-        while (pendingCoachPly > 0) {
-          const ply = pendingCoachPly;
-          pendingCoachPly = 0;
-          const token = coachRequestId;
-          if (activeSearch) {
-            setCoachMessage("O motor está ocupado", "Pare ou espere a outra análise terminar e toque em Analisar este lance.", "Aguardando");
-            continue;
-          }
-          try {
-            await performCoachForPly(ply, token);
-          } catch (error) {
-            if (token === coachRequestId && error.message !== "Análise interrompida.") {
-              setCoachMessage("Não consegui avaliar este lance", error.message + " Tente novamente pelo botão de análise.", "Atenção");
-            }
-          }
-        }
-      } finally {
-        coachRunnerActive = false;
-        $("manualCoachBtn").disabled = false;
-        $("coachCurrentMoveBtn").disabled = false;
-        if (pendingCoachPly > 0) setTimeout(runCoachQueue, 100);
-      }
-    }
-
-    function requestCoachForPly(ply, force = false) {
-      if (!force && !$("autoCoach").checked) return;
-      if (!ply || ply < 1 || ply > moveTimeline.length) {
-        setCoachMessage("Aguardando um lance", "Faça um lance ou selecione um movimento do histórico para receber uma opinião do professor.", "Pronto");
-        return;
-      }
-      if (coachResult && coachResult.row.ply === ply) return;
-      if (!engineReady) {
-        setCoachMessage("Carregando o professor", "O Stockfish ainda está iniciando. Quando o indicador ficar verde, toque em Analisar este lance.", "Carregando");
-        return;
-      }
-      pendingCoachPly = ply;
-      coachRequestId++;
-      const move = moveTimeline[ply - 1];
-      setCoachMessage("Analisando " + move.san + "…", "Comparando o lance jogado com a melhor alternativa e conferindo como a posição ficou depois dele.", "Analisando");
-      runCoachQueue();
-    }
-
-    function showCoachMoveOnBoard() {
-      if (!coachResult || !coachResult.bestUci || coachResult.bestUci.length < 4) return;
-      const move = coachResult.bestUci;
-      coachArrow = { from: move.slice(0, 2), to: move.slice(2, 4), ply: coachResult.row.ply };
-      switchTab("partida");
-      goToPly(coachResult.row.ply - 1, true);
-      $("board").scrollIntoView({ behavior: "smooth", block: "center" });
-      setNotice("A seta mostra a alternativa do professor na posição antes do lance " + coachResult.row.ply + ".", "info");
-    }
-
-'''
-replace_html(
-    '    function escapeHtml(value) {',
-    helpers + '    function escapeHtml(value) {',
-    "tab and move coach helpers",
-)
-
-index.write_text(html, encoding="utf-8")
 
 readme_path = root / "README.md"
 if readme_path.exists():
     readme = readme_path.read_text(encoding="utf-8")
-    readme = readme.replace("XadrezLab — Android v0.5", "XadrezLab — Android v0.6")
-    readme = readme.replace("XadrezLab — Android v0.3", "XadrezLab — Android v0.6")
-    readme = readme.replace("- Diagnóstico inicial dos pontos de atenção.", "- Diagnóstico inicial dos pontos de atenção.\\n- Interface em três abas: Partida, Professor e PGN.\\n- Identificação dos jogadores pelas tags White e Black do PGN.\\n- Professor automático lance a lance, com sugestão de continuação e seta no tabuleiro.")
-    readme = readme.replace("## Recursos desta versão", "## Recursos desta versão")
-    readme = readme.replace("- Relatório com gráfico de avaliação, momentos críticos, alternativa recomendada e explicações contextuais.", "- Relatório com gráfico de avaliação, momentos críticos, alternativa recomendada e explicações contextuais.\n- Navegação em três abas: Partida, Professor e PGN.\n- Identificação dos jogadores pelas tags White e Black do PGN, além de evento e data quando disponíveis.\n- Professor automático lance a lance: compara a jogada feita com a alternativa do Stockfish e apresenta uma explicação.\n- Indicação visual da melhor alternativa no tabuleiro com seta, destacando as casas de origem e destino.")
-    readme = readme.replace("## Limitações conhecidas e próximos passos", "## Limitações conhecidas e próximos passos")
-    readme = readme.replace("- As explicações são baseadas na variação da avaliação, nos lances candidatos e em alguns sinais objetivos da posição.", "- As explicações são baseadas na variação da avaliação, nos lances candidatos e em alguns sinais objetivos da posição. O professor automático realiza duas buscas curtas por lance, portanto a análise é didática e aproximada.")
+    readme = readme.replace("XadrezLab — Android v0.5", "XadrezLab — Android v0.7")
+    readme = readme.replace("XadrezLab — Android v0.3", "XadrezLab — Android v0.7")
+    readme = readme.replace("- Relatório com gráfico de avaliação, momentos críticos, alternativa recomendada e explicações contextuais.", "- Tela única de análise: tabuleiro, histórico, avaliação e professor ficam juntos.\n- Professor-personagem Mestre Xeque comenta cada lance depois da análise da partida.\n- Seta no tabuleiro mostra a alternativa recomendada para o lance selecionado.\n- Importação de PGN por texto ou arquivo, com nomes White e Black.")
+    readme = readme.replace("- A análise de posição oferece limites de tempo de aproximadamente 0,9 s, 1,6 s e 3 s.", "- A análise de posição oferece limites de tempo de aproximadamente 0,9 s, 1,6 s e 3 s.\n- A revisão completa analisa cada posição e permite navegar pelos comentários lance a lance.")
+    readme = readme.replace("XadrezLab v0.5.0", "XadrezLab v0.7.0")
     readme_path.write_text(readme, encoding="utf-8")
 
-print("XadrezLab v0.6 preparado: abas, nomes PGN e professor lance a lance.")
+print("XadrezLab v0.7 pronto: tabuleiro + Mestre Xeque integrados, PGN e revisão por lance.")
