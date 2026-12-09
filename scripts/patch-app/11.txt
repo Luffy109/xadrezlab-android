@@ -515,14 +515,6 @@ replace_html(
       connectControls();''',
     "initialize default PGN headers",
 )
-replace_html(
-    '''      engineReady = true;
-          if (engineReadyTimeout !== null) clearTimeout(engineReadyTimeout);''',
-    '''      engineReady = true;
-          if (engineReadyTimeout !== null) clearTimeout(engineReadyTimeout);''',
-    "preserve engine-ready location",
-)
-
 helpers = '''    function switchTab(name) {
       document.querySelectorAll("[data-tab-panel]").forEach(panel => {
         const active = panel.dataset.tabPanel === name;
