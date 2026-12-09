@@ -598,6 +598,32 @@ html = html.slice(0, start) + new_report + html.slice(end) if False else html
 # Python-side slicing (kept separate from the JavaScript code above).
 html = html[:start] + new_report + html[end:]
 
+# Cancel a search when the user changes the board or loads a different game.
+replace_html(
+    '''    function goToPly(ply) {
+      const target =''',
+    '''    function goToPly(ply) {
+      if (activeSearch) stopAnalysis();
+      const target =''',
+    "cancel search on timeline navigation",
+)
+replace_html(
+    '''    function onSquareClick(square) {
+      if (game.isGameOver()) return;''',
+    '''    function onSquareClick(square) {
+      if (activeSearch) stopAnalysis();
+      if (game.isGameOver()) return;''',
+    "cancel search on board move",
+)
+replace_html(
+    '''    function loadPgn() {
+      const pgn =''',
+    '''    function loadPgn() {
+      if (activeSearch) stopAnalysis();
+      const pgn =''',
+    "cancel search before PGN import",
+)
+
 # Keep the import shortcut available and label the app as v0.5 in the visible shell.
 index.write_text(html, encoding="utf-8")
 print("XadrezLab 0.5: interface renovada, análise com tempo configurável, aplicar melhor lance e relatório com gráfico/explicações.")
