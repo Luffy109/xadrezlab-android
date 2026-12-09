@@ -7,6 +7,7 @@ on:
     paths:
       - "XadrezLab-Android-v0.3-projeto.zip"
       - ".github/workflows/build-apk.yml"
+      - "scripts/prepare-project.sh"
 
 permissions:
   contents: read
@@ -21,7 +22,7 @@ jobs:
       - name: Baixar o repositório
         uses: actions/checkout@v4
 
-      - name: Localizar e extrair o projeto
+      - name: Localizar, extrair e preparar o projeto
         shell: bash
         run: |
           set -euo pipefail
@@ -35,6 +36,7 @@ jobs:
           fi
           PROJECT_DIR="${SETTINGS_FILE%/settings.gradle}"
           echo "Projeto encontrado em: $PROJECT_DIR"
+          bash scripts/prepare-project.sh "$PROJECT_DIR"
           cp -a "$PROJECT_DIR"/. .
 
       - name: Disponibilizar código-fonte para inspeção
