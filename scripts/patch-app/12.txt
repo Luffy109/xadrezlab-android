@@ -1,0 +1,715 @@
+# XadrezLab 0.8 — cached post-game summary, player metrics and interactive evaluation chart.
+from pathlib import Path
+
+index = root / "app/src/main/assets/www/index.html"
+html = index.read_text(encoding="utf-8")
+
+def replace_once(old, new, label):
+    global html
+    count = html.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: esperado 1 trecho, encontrado {count}")
+    html = html.replace(old, new, 1)
+
+css_v8 = r"""
+    .section.report { display:none !important; }
+    .post-game-view { display:none; max-width:1120px; margin:0 auto; }
+    .post-game-shell { border:1px solid #304966; border-radius:20px; overflow:hidden; background:linear-gradient(155deg,#142338,#0d1826 62%); box-shadow:0 18px 48px #0004; }
+    .post-game-heading { padding:20px 19px 14px; background:radial-gradient(circle at 100% 0%,#8b9cff25,transparent 20rem); }
+    .post-game-kicker { color:#aebdff; font-size:9px; font-weight:900; letter-spacing:1.7px; }
+    .post-game-heading h2 { margin:5px 0 0; color:#f2f6ff; font-size:24px; letter-spacing:-.7px; }
+    .post-game-heading p { margin:6px 0 0; color:#a7bad2; font-size:11px; line-height:1.55; }
+    .post-game-content { padding:0 16px 16px; }
+    .game-story { padding:14px 15px; margin-bottom:12px; border:1px solid #4a5d81; border-radius:14px; background:linear-gradient(125deg,#263959,#17283e); color:#e7edff; font-size:14px; font-weight:750; line-height:1.6; }
+    .game-story small { display:block; margin-bottom:5px; color:#b9c5ff; font-size:9px; letter-spacing:1.1px; text-transform:uppercase; }
+    .player-comparison { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:12px 0; }
+    .performance-player { display:grid; grid-template-columns:40px minmax(0,1fr); align-items:center; gap:9px; padding:12px; border:1px solid #324b67; border-radius:13px; background:#111f30; min-width:0; }
+    .performance-avatar { width:40px; height:40px; display:grid; place-items:center; border-radius:50%; font-size:23px; font-weight:900; }
+    .performance-avatar.white { background:#e8e8dc; color:#273345; border:2px solid #fff; }
+    .performance-avatar.black { background:#26374d; color:#eef3fb; border:2px solid #64758c; }
+    .performance-name { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#f0f5ff; font-size:12px; font-weight:850; }
+    .performance-accuracy { display:block; margin-top:3px; color:#a9bbd3; font-size:10px; }
+    .performance-rating { display:block; margin-top:6px; color:#d7e0ff; font-size:17px; font-weight:900; font-variant-numeric:tabular-nums; }
+    .performance-rating small { display:block; margin-top:1px; color:#90a5c0; font-size:8px; font-weight:700; }
+    .summary-block { margin-top:14px; padding:13px; border:1px solid #2d435d; border-radius:14px; background:#0f1b2a; }
+    .summary-block h3 { margin:0 0 9px; color:#eaf1ff; font-size:13px; }
+    .summary-muted { color:#91a6c1; font-size:9px; line-height:1.55; }
+    .classification-table { width:100%; border-collapse:collapse; font-size:11px; }
+    .classification-table th,.classification-table td { padding:8px 6px; border-bottom:1px solid #2a3b50; text-align:left; }
+    .classification-table th { color:#9fb2ca; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:.6px; }
+    .classification-table td:nth-child(n+2),.classification-table th:nth-child(n+2) { text-align:center; font-variant-numeric:tabular-nums; }
+    .classification-table tr:last-child td { border-bottom:0; }
+    .category-dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; vertical-align:1px; }
+    .category-dot.best { background:#62dfb1; } .category-dot.excellent { background:#79b7ff; } .category-dot.great { background:#a7a0ff; }
+    .category-dot.error { background:#f4c878; } .category-dot.missed { background:#ffab76; } .category-dot.blunder { background:#ff8797; }
+    .advanced-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    .advanced-stat { padding:11px; border:1px solid #344c69; border-radius:12px; background:linear-gradient(145deg,#192b40,#101d2c); min-width:0; }
+    .advanced-stat strong { display:block; color:#f0f4ff; font-size:20px; font-variant-numeric:tabular-nums; }
+    .advanced-stat span { display:block; margin-top:3px; color:#c2d0e4; font-size:10px; font-weight:800; }
+    .advanced-stat small { display:block; margin-top:5px; color:#91a7c1; font-size:9px; line-height:1.45; }
+    .all-stats-btn { width:100%; margin-top:9px; }
+    .all-stats-detail { display:none; margin-top:10px; padding-top:10px; border-top:1px solid #30445b; }
+    .detail-stat-row { display:flex; justify-content:space-between; gap:10px; padding:6px 0; color:#aabbd1; font-size:10px; border-bottom:1px solid #24364b; }
+    .detail-stat-row strong { color:#e7eefb; text-align:right; }
+    .chart-tap-note { margin-top:7px; color:#9cb0c8; font-size:9px; }
+    .eval-chart { touch-action:pan-y; }
+    .eval-chart circle[data-chart-ply] { cursor:pointer; pointer-events:all; }
+    .eval-chart circle[data-chart-ply]:focus { outline:none; stroke:#fff; stroke-width:3; }
+    .chart-marker-legend { display:flex; flex-wrap:wrap; gap:9px 13px; margin-top:7px; color:#9eafc4; font-size:9px; }
+    .chart-marker-legend span { white-space:nowrap; }
+    .post-game-actions { display:grid; grid-template-columns:1fr 1fr 1.35fr; gap:8px; margin:15px 0 4px; }
+    .post-game-actions .btn { min-height:44px; }
+    .rating-note { margin-top:8px; padding:9px 10px; border-radius:9px; background:#17283a; color:#98adc7; font-size:9px; line-height:1.5; }
+    .critical-title { margin:13px 0 4px; font-size:12px; font-weight:850; color:#dce8fa; }
+    .tag.excellent { background:#203d5b; color:#92c6ff; } .tag.great { background:#312f5b; color:#b7b0ff; } .tag.missed { background:#563826; color:#ffc08c; }
+    .metric-pair { display:flex; justify-content:space-between; gap:4px; margin-bottom:4px; }
+    .metric-pair span { display:block; flex:1; min-width:0; color:#8fa5bf; font-size:8px; text-transform:uppercase; letter-spacing:.45px; }
+    .metric-pair strong { display:block; color:#f0f4ff; font-size:20px; margin-top:2px; }
+    .critical-table { width:100%; border-collapse:collapse; font-size:10px; }
+    .critical-table th,.critical-table td { text-align:left; vertical-align:top; padding:7px 5px; border-bottom:1px solid #2a3b50; }
+    .critical-table th { color:#94a9c3; font-size:9px; }
+    .critical-table tr[data-review-ply] { cursor:pointer; }
+    .critical-table tr[data-review-ply]:hover { background:#1b2e43; }
+    @media(max-width:600px) {
+      .post-game-heading { padding:16px 13px 11px; }
+      .post-game-heading h2 { font-size:21px; }
+      .post-game-content { padding:0 10px 12px; }
+      .player-comparison { gap:6px; }
+      .performance-player { grid-template-columns:32px minmax(0,1fr); gap:6px; padding:9px 7px; }
+      .performance-avatar { width:32px; height:32px; font-size:19px; }
+      .performance-name { font-size:10px; }
+      .performance-accuracy { font-size:9px; }
+      .performance-rating { font-size:15px; }
+      .advanced-grid { gap:5px; }
+      .advanced-stat { padding:8px 7px; }
+      .advanced-stat strong { font-size:18px; }
+      .advanced-stat span { font-size:9px; }
+      .advanced-stat small { font-size:8px; }
+      .post-game-actions { grid-template-columns:1fr 1fr; }
+      .post-game-actions .btn:last-child { grid-column:1/-1; }
+      .classification-table { font-size:10px; }
+    }
+"""
+replace_once("</style>", css_v8 + "\n  </style>", "CSS da tela pós-partida")
+
+replace_once('<main class="workspace">', '<main id="analysisWorkspace" class="workspace">', "id do espaço de análise")
+replace_once(
+    '<button id="coachNextBtn" class="btn ghost" disabled>Próximo →</button>',
+    '<button id="coachNextBtn" class="btn ghost" disabled>Próximo →</button>\n              <button id="backToSummaryBtn" class="btn ghost" style="display:none">↶ Ver resumo</button>',
+    "botão para voltar ao resumo",
+)
+post_view = r'''    <section id="postGameView" class="post-game-view" aria-live="polite">
+      <div class="post-game-shell">
+        <div class="post-game-heading">
+          <div class="post-game-kicker">XADREZLAB · RELATÓRIO DA PARTIDA</div>
+          <h2>Como foi sua partida?</h2>
+          <p>O resumo e a revisão usam os mesmos resultados guardados do Stockfish. Nenhuma segunda análise é necessária para abrir o professor.</p>
+        </div>
+        <div id="postGameContent" class="post-game-content"></div>
+      </div>
+    </section>
+'''
+replace_once('    <div class="footer-note">XadrezLab v0.7.0', post_view + '    <div class="footer-note">XadrezLab v0.8.0', "tela pós-partida e versão do rodapé")
+replace_once('Análise guiada · versão 0.7.0', 'Análise guiada · versão 0.8.0', "versão no cabeçalho")
+
+replace_once('    let reviewRows = [];', '    let reviewRows = [];\n    let analysisData = null;', "cache compartilhado da análise")
+
+# Update classification vocabulary and base accuracy formulas.
+classify_start = html.index("    function classifyLoss(cpLoss, playedUci, bestUci) {")
+classify_end = html.index("    function uciMoveInfo(fen, uci) {", classify_start)
+classification_code = r'''    function clampValue(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function winPercentFromCp(cp) {
+      const bounded = clampValue(Number(cp) || 0, -1000, 1000);
+      return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * bounded)) - 1);
+    }
+
+    function moveAccuracyFromEvals(bestCp, playedCp) {
+      const winLoss = clampValue(winPercentFromCp(bestCp) - winPercentFromCp(playedCp), 0, 100);
+      const raw = 103.1668 * Math.exp(-0.04354 * winLoss) - 3.1669;
+      return clampValue(raw, 0, 100);
+    }
+
+    function classifyLoss(cpLoss, playedUci, bestUci, bestCp, playedCp) {
+      if (playedUci && bestUci && playedUci === bestUci) return { key: "best", label: "Melhor", style: "good" };
+      if (bestCp >= 200 && playedCp <= 50 && cpLoss >= 120) return { key: "missed", label: "Chance Perdida", style: "missed" };
+      if (cpLoss <= 18) return { key: "excellent", label: "Excelente", style: "excellent" };
+      if (cpLoss <= 65) return { key: "great", label: "Ótimo", style: "great" };
+      if (cpLoss <= 220) return { key: "error", label: "Erro", style: "warn" };
+      return { key: "blunder", label: "Capivarada", style: "bad" };
+    }
+
+'''
+html = html[:classify_start] + classification_code + html[classify_end:]
+
+# Replace the static chart with an interactive, area-filled chart based on cached position evaluations.
+chart_start = html.index("    function buildEvaluationChart(rows) {")
+chart_end = html.index("    async function analyzeWholeGame() {", chart_start)
+chart_code = r'''    function buildEvaluationChart(data) {
+      if (!data || !data.positions || data.positions.length < 2) return "";
+      const values = data.positions.map(position => Number(position.evalWhiteCp) || 0);
+      const maxAbs = Math.max(250, ...values.map(value => Math.abs(value)));
+      const range = clampValue(Math.ceil(maxAbs / 100) * 100, 300, 1500);
+      const width = 640, mid = 48, padX = 9, plotHeight = 36;
+      const points = values.map((value, index) => {
+        const x = padX + (values.length === 1 ? 0 : index * (width - padX * 2) / (values.length - 1));
+        const y = mid - clampValue(value, -range, range) / range * plotHeight;
+        return { x, y, value };
+      });
+      const line = points.map(point => point.x.toFixed(1) + "," + point.y.toFixed(1)).join(" ");
+      const areaPath = "M " + points[0].x.toFixed(1) + " " + mid + " L " + points.map(point => point.x.toFixed(1) + " " + point.y.toFixed(1)).join(" L ") + " L " + points[points.length - 1].x.toFixed(1) + " " + mid + " Z";
+      const markers = points.map((point, index) => {
+        if (index === 0) return "";
+        const row = data.rows[index - 1];
+        const key = row.classification.key;
+        const colors = { best: "#62dfb1", excellent: "#79b7ff", great: "#a7a0ff", error: "#f4c878", missed: "#ffab76", blunder: "#ff8797" };
+        const color = colors[key] || "#aabbd1";
+        const important = key === "error" || key === "missed" || key === "blunder";
+        const radius = important ? 5.2 : 3.5;
+        const moveLabel = row.number + (row.color === "w" ? "." : "…") + " " + row.san;
+        const title = "Lance " + moveLabel + " · " + row.classification.label + " · " + point.value.toFixed(0) + " cp";
+        return '<circle data-chart-ply="' + index + '" tabindex="0" role="button" aria-label="' + escapeHtml(title) + '" cx="' + point.x.toFixed(1) + '" cy="' + point.y.toFixed(1) + '" r="' + radius + '" fill="' + color + '" stroke="#0e1a28" stroke-width="1.8"><title>' + escapeHtml(title) + '</title></circle>';
+      }).join("");
+      return '<div class="eval-chart-card">' +
+        '<div class="eval-chart-head"><span>Evolução da avaliação</span><span>' + data.rows.length + ' lances</span></div>' +
+        '<div class="eval-chart-sub">A linha central representa equilíbrio. Acima favorece as brancas; abaixo favorece as pretas.</div>' +
+        '<svg class="eval-chart" viewBox="0 0 640 96" role="img" aria-label="Gráfico interativo da avaliação do Stockfish durante a partida">' +
+        '<defs><linearGradient id="evalArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#91a8ff" stop-opacity=".45"/><stop offset=".5" stop-color="#91a8ff" stop-opacity=".12"/><stop offset="1" stop-color="#ffad9e" stop-opacity=".34"/></linearGradient><linearGradient id="evalLineV8" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#91a8ff"/><stop offset="1" stop-color="#62dfb4"/></linearGradient></defs>' +
+        '<line x1="5" y1="' + mid + '" x2="635" y2="' + mid + '" stroke="#71839b" stroke-dasharray="5 5" stroke-width="1.3"/>' +
+        '<path d="' + areaPath + '" fill="url(#evalArea)"/>' +
+        '<polyline points="' + line + '" fill="none" stroke="url(#evalLineV8)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+        markers +
+        '</svg><div class="chart-legend"><span>Brancas ↑</span><span>Equilíbrio</span><span>↓ Pretas</span></div>' +
+        '<div class="chart-marker-legend"><span><i class="category-dot best"></i>Melhor / excelente</span><span><i class="category-dot great"></i>Ótimo</span><span><i class="category-dot error"></i>Erro</span><span><i class="category-dot blunder"></i>Capivarada</span></div>' +
+        '<div class="chart-tap-note">Toque em qualquer ponto do gráfico para abrir aquela posição na revisão.</div></div>';
+    }
+
+'''
+html = html[:chart_start] + chart_code + html[chart_end:]
+
+# Replace the analysis pipeline: each position is searched once, then all screens reuse this same object.
+analysis_start = html.index("    async function analyzeWholeGame() {")
+report_start = html.index("    function renderReport(rows) {", analysis_start)
+analysis_code = r'''    async function analyzeWholeGame() {
+      setNotice("");
+      if (!engineReady) { setNotice("O Stockfish ainda está carregando. Aguarde o indicador verde.", "info"); return; }
+      const moves = moveTimeline.slice();
+      if (!moves.length) { setNotice("Faça alguns lances ou importe um PGN antes de pedir a revisão.", "info"); return; }
+      analysisCancelled = false;
+      const timeMs = Number($("reviewSpeed").value || 250);
+      setBusy(true, "Preparando revisão da partida…");
+      const positions = moves.map(move => move.before).concat(moves[moves.length - 1].after);
+      const evaluations = [];
+      const startedAt = performance.now();
+      const duration = seconds => {
+        const value = Math.max(0, Math.ceil(seconds));
+        return value >= 60 ? Math.floor(value / 60) + " min " + (value % 60) + " s" : value + " s";
+      };
+      try {
+        for (let i = 0; i < positions.length; i++) {
+          if (analysisCancelled) throw new Error("Análise interrompida.");
+          const elapsed = (performance.now() - startedAt) / 1000;
+          const remaining = i ? elapsed / i * (positions.length - i) : null;
+          const eta = remaining === null ? "" : " · restam ~" + duration(remaining);
+          updateProgress(i, positions.length, "Posição " + (i + 1) + " de " + positions.length + eta);
+          evaluations.push(await searchFen(positions[i], 8, timeMs));
+          updateProgress(i + 1, positions.length, "Posição " + (i + 1) + " de " + positions.length);
+        }
+
+        const positionData = positions.map((fen, index) => {
+          const turn = fen.split(" ")[1] || "w";
+          const whiteScore = scoreForWhite(evaluations[index].score, turn);
+          const cpWhite = scoreAsCp(whiteScore);
+          return {
+            ply: index,
+            fen,
+            evaluation: evaluations[index],
+            evalWhiteCp: cpWhite,
+            winPercentWhite: winPercentFromCp(cpWhite)
+          };
+        });
+
+        const rows = moves.map((move, index) => {
+          const before = evaluations[index];
+          const after = evaluations[index + 1];
+          const playedUci = move.from + move.to + (move.promotion || "");
+          const bestCp = scoreAsCp(before.score);
+          const playedCp = -scoreAsCp(after.score);
+          const loss = Math.max(0, Math.round(bestCp - playedCp));
+          const evalBeforeWhite = positionData[index].evalWhiteCp;
+          const evalAfterWhite = positionData[index + 1].evalWhiteCp;
+          const actualInfo = uciMoveInfo(move.before, playedUci);
+          const bestInfo = uciMoveInfo(move.before, before.bestmove);
+          const classification = classifyLoss(loss, playedUci, before.bestmove, bestCp, playedCp);
+          const winLoss = clampValue(winPercentFromCp(bestCp) - winPercentFromCp(playedCp), 0, 100);
+          const accuracy = moveAccuracyFromEvals(bestCp, playedCp);
+          const row = {
+            number: Math.floor(index / 2) + 1,
+            color: move.color,
+            san: move.san,
+            bestSan: moveToSan(move.before, before.bestmove),
+            loss,
+            classification,
+            playedUci,
+            ply: index + 1,
+            before: move.before,
+            after: move.after,
+            evalBeforeWhite,
+            evalAfterWhite,
+            bestUci: before.bestmove,
+            bestScore: before.score,
+            bestDepth: before.depth,
+            bestPv: before.pv || [],
+            bestCp,
+            playedCp,
+            winLoss,
+            accuracy,
+            actualInfo,
+            bestInfo,
+            isTactical: Boolean((actualInfo && (actualInfo.captured || actualInfo.san.includes("+") || actualInfo.san.includes("#"))) ||
+              (bestInfo && (bestInfo.captured || bestInfo.san.includes("+") || bestInfo.san.includes("#"))) || loss >= 70),
+            pvText: before.pv && before.pv.length ? pvToSan(move.before, before.pv) : moveToSan(move.before, before.bestmove)
+          };
+          row.explanation = explainReviewedMove(row, before.bestmove, after.bestmove);
+          return row;
+        });
+
+        analysisData = {
+          positions: positionData,
+          rows,
+          headers: Object.assign({}, gameHeaders),
+          startedAt,
+          analysisTimeMs: timeMs,
+          engine: "Stockfish 19.0.1 Lite",
+          result: gameHeaders.Result || "*"
+        };
+        reviewRows = analysisData.rows;
+        selectedReviewPly = rows.length ? 1 : 0;
+        coachArrow = null;
+        if (rows.length) selectReviewMove(1);
+        renderPostGameSummary(analysisData);
+        updateEvalDisplay(evaluations[0], positions[0]);
+        updateProgress(positions.length, positions.length, "Análise concluída · resumo pronto");
+        $("backToSummaryBtn").style.display = "inline-flex";
+        showSummaryView();
+        setNotice("Análise concluída. O resumo está pronto; a revisão detalhada reutiliza os mesmos dados do motor.", "info");
+      } catch (error) {
+        setNotice(error.message === "Análise interrompida." ? "A revisão foi interrompida. Você pode iniciá-la novamente." : error.message, error.message === "Análise interrompida." ? "info" : "error");
+      } finally {
+        setBusy(false);
+        analysisCancelled = false;
+      }
+    }
+
+    function meanValue(values) {
+      const valid = values.filter(value => Number.isFinite(value));
+      return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : 0;
+    }
+
+    function harmonicMean(values) {
+      const valid = values.filter(value => Number.isFinite(value)).map(value => Math.max(0.1, value));
+      return valid.length ? valid.length / valid.reduce((sum, value) => sum + 1 / value, 0) : 0;
+    }
+
+    function calculateGameAccuracy(rows, color, positionData) {
+      const playerRows = rows.filter(row => row.color === color);
+      if (!playerRows.length) return null;
+      const windowSize = clampValue(Math.floor(rows.length / 10), 2, 8);
+      const weighted = playerRows.map(row => {
+        const center = row.ply;
+        const start = Math.max(0, center - Math.floor(windowSize / 2));
+        const end = Math.min(positionData.length, start + windowSize);
+        const values = positionData.slice(start, end).map(position => position.winPercentWhite);
+        const average = meanValue(values);
+        const variance = meanValue(values.map(value => Math.pow(value - average, 2)));
+        const volatility = clampValue(Math.sqrt(variance), 0.5, 12);
+        return { accuracy: row.accuracy, weight: volatility };
+      });
+      const weightedMean = weighted.reduce((sum, entry) => sum + entry.accuracy * entry.weight, 0) /
+        Math.max(0.001, weighted.reduce((sum, entry) => sum + entry.weight, 0));
+      return clampValue((weightedMean + harmonicMean(playerRows.map(row => row.accuracy))) / 2, 0, 100);
+    }
+
+    function boardFeatures(fen, color) {
+      const position = new Chess(fen);
+      const board = position.board();
+      const homeRank = color === "w" ? 7 : 0;
+      const homeSquares = color === "w" ? [ [7,1], [7,2], [7,5], [7,6] ] : [ [0,1], [0,2], [0,5], [0,6] ];
+      let minorPresent = 0, developed = 0, centralPresence = 0;
+      let kingFile = -1, kingRank = -1, rookQueenSide = false, rookKingSide = false;
+      const pawnFiles = Array(8).fill(0);
+      const center = new Set(["3,3", "3,4", "4,3", "4,4"]);
+      for (let row = 0; row < 8; row++) {
+        for (let file = 0; file < 8; file++) {
+          const piece = board[row][file];
+          if (!piece || piece.color !== color) continue;
+          if (piece.type === "n" || piece.type === "b") {
+            minorPresent++;
+            if (!homeSquares.some(square => square[0] === row && square[1] === file)) developed++;
+          }
+          if (piece.type === "p") pawnFiles[file]++;
+          if (center.has(row + "," + file)) centralPresence++;
+          if (piece.type === "k") { kingFile = file; kingRank = row; }
+          if (piece.type === "r" && row === homeRank && file === 3) rookQueenSide = true;
+          if (piece.type === "r" && row === homeRank && file === 5) rookKingSide = true;
+        }
+      }
+      const doubled = pawnFiles.reduce((sum, count) => sum + Math.max(0, count - 1), 0);
+      let isolated = 0;
+      for (let file = 0; file < 8; file++) {
+        if (!pawnFiles[file]) continue;
+        const hasNeighbor = (file > 0 && pawnFiles[file - 1] > 0) || (file < 7 && pawnFiles[file + 1] > 0);
+        if (!hasNeighbor) isolated += pawnFiles[file];
+      }
+      const kingBackRank = kingRank === homeRank;
+      const castled = kingBackRank && (kingFile === 2 && rookQueenSide || kingFile === 6 && rookKingSide);
+      const development = clampValue(developed / 4 * 100, 0, 100);
+      const centerScore = clampValue(centralPresence * 25, 0, 100);
+      const pawnStructure = clampValue(100 - doubled * 11 - isolated * 6, 0, 100);
+      const kingSafety = castled ? 100 : kingBackRank ? 70 : 50;
+      const opening = 0.45 * development + 0.20 * centerScore + 0.20 * kingSafety + 0.15 * pawnStructure;
+      const strategy = 0.35 * development + 0.20 * centerScore + 0.25 * pawnStructure + 0.20 * kingSafety;
+      return { development, centerScore, pawnStructure, kingSafety, castled, doubled, isolated, opening, strategy };
+    }
+
+    function estimateMatchRating(rows, accuracy) {
+      if (!rows.length) return null;
+      const points = { best: 100, excellent: 94, great: 84, error: 43, missed: 28, blunder: 8 };
+      const categoryQuality = meanValue(rows.map(row => points[row.classification.key] ?? 50));
+      const blendedQuality = 0.75 * accuracy + 0.25 * categoryQuality;
+      return Math.round(100 + 24 * blendedQuality);
+    }
+
+    function buildPlayerMetrics(data, color) {
+      const rows = data.rows.filter(row => row.color === color);
+      const accuracy = calculateGameAccuracy(data.rows, color, data.positions);
+      const rating = estimateMatchRating(rows, accuracy);
+      const categories = { best: 0, excellent: 0, great: 0, error: 0, missed: 0, blunder: 0 };
+      rows.forEach(row => { categories[row.classification.key] = (categories[row.classification.key] || 0) + 1; });
+      const openingRows = rows.filter(row => row.number <= 10);
+      const openingAccuracy = meanValue(openingRows.map(row => row.accuracy));
+      const openingPly = openingRows.length ? Math.max(...openingRows.map(row => row.ply)) : 0;
+      const openingFeatures = openingPly ? boardFeatures(data.positions[openingPly].fen, color) : boardFeatures(data.positions[0].fen, color);
+      const opening = rows.length ? clampValue(0.60 * openingAccuracy + 0.40 * openingFeatures.opening, 0, 100) : null;
+      const tacticalRows = rows.filter(row => row.isTactical);
+      const tactics = tacticalRows.length ? meanValue(tacticalRows.map(row => row.accuracy)) : null;
+      const nonTacticalRows = rows.filter(row => !row.isTactical);
+      const nonTacticalAccuracy = nonTacticalRows.length ? meanValue(nonTacticalRows.map(row => row.accuracy)) : accuracy;
+      const strategicFeatures = rows.map(row => boardFeatures(data.positions[row.ply].fen, color).strategy);
+      const strategy = rows.length ? clampValue(0.55 * nonTacticalAccuracy + 0.45 * meanValue(strategicFeatures), 0, 100) : null;
+      const finalFeatures = boardFeatures(data.positions[data.positions.length - 1].fen, color);
+      return {
+        color, rows, accuracy, rating, categories, opening, openingAccuracy,
+        openingFeatures, tactics, tacticalOpportunities: tacticalRows.length,
+        strategy, nonTacticalAccuracy, finalFeatures
+      };
+    }
+
+    function buildGameStory(data) {
+      const white = headerPlayer(data.headers.White, "Brancas");
+      const black = headerPlayer(data.headers.Black, "Pretas");
+      const names = { w: white, b: black };
+      const queenCapture = data.rows.find(row => row.actualInfo && row.actualInfo.captured === "q");
+      if (queenCapture) {
+        const advantage = queenCapture.color === "w" ? queenCapture.evalAfterWhite : -queenCapture.evalAfterWhite;
+        if (advantage > 80) {
+          const label = queenCapture.number + (queenCapture.color === "w" ? "." : "…") + " " + queenCapture.san;
+          return names[queenCapture.color] + " capturou a dama adversária em " + label + " e saiu dessa sequência com vantagem. Esse foi um dos acontecimentos mais marcantes da partida.";
+        }
+      }
+      const missed = data.rows.filter(row => row.classification.key === "missed").sort((a, b) => b.loss - a.loss)[0];
+      const critical = data.rows.filter(row => row.loss >= 70).sort((a, b) => b.loss - a.loss)[0];
+      const decisive = missed || critical;
+      if (decisive) {
+        const label = decisive.number + (decisive.color === "w" ? "." : "…") + " " + decisive.san;
+        const reason = decisive.classification.key === "missed" ? "deixou passar uma oportunidade importante" : "foi o maior erro da partida";
+        return "O principal ponto de virada apareceu quando " + names[decisive.color] + " " + reason + " em " + label + ". O motor preferia " + decisive.bestSan + ", e a posição mudou cerca de " + (decisive.loss / 100).toFixed(2).replace(".", ",") + " peões na avaliação.";
+      }
+      const finalGame = new Chess(data.positions[data.positions.length - 1].fen);
+      if (finalGame.isCheckmate()) {
+        const winner = finalGame.turn() === "w" ? black : white;
+        return "A partida terminou em xeque-mate para " + winner + ". O relatório abaixo destaca a qualidade dos lances que levaram a esse desfecho.";
+      }
+      const finalEval = data.positions[data.positions.length - 1].evalWhiteCp;
+      if (finalEval > 120) return white + " terminou com vantagem segundo o Stockfish. Não houve um único erro enorme; a diferença veio da soma de pequenas decisões.";
+      if (finalEval < -120) return black + " terminou com vantagem segundo o Stockfish. A avaliação mostra que a pressão foi crescendo ao longo da partida.";
+      return "A partida terminou relativamente equilibrada segundo o Stockfish. O relatório mostra onde cada lado encontrou boas decisões e quais oportunidades ainda poderiam ter sido aproveitadas.";
+    }
+
+    function formatPercent(value) {
+      return Number.isFinite(value) ? value.toFixed(1).replace(".", ",") + "%" : "—";
+    }
+
+    function formatRating(value) {
+      return value === null || value === undefined || !Number.isFinite(Number(value)) ? "—" : Number(value).toLocaleString("pt-BR");
+    }
+
+    function formatMetric(value) {
+      return value === null || value === undefined || !Number.isFinite(Number(value)) ? "—" : String(Math.round(Number(value)));
+    }
+
+    function buildCriticalTable(data) {
+      const critical = data.rows.filter(row => row.loss >= 70 || row.classification.key === "missed")
+        .sort((a, b) => b.loss - a.loss).slice(0, 6);
+      if (!critical.length) return '<div class="summary-muted">O motor não encontrou grandes quedas de avaliação nesta partida.</div>';
+      let output = '<table class="critical-table"><thead><tr><th>Lance</th><th>Jogada e alternativa</th><th>Classificação</th></tr></thead><tbody>';
+      critical.forEach(row => {
+        const label = row.number + (row.color === "w" ? "." : "…");
+        output += '<tr data-review-ply="' + row.ply + '"><td>' + label + '</td><td><strong>' + escapeHtml(row.san) + ' → ' + escapeHtml(row.bestSan) + '</strong><div class="summary-muted">' + escapeHtml(row.explanation) + '</div></td><td><span class="tag ' + row.classification.style + '">' + escapeHtml(row.classification.label) + '</span></td></tr>';
+      });
+      return output + '</tbody></table>';
+    }
+
+    function renderPostGameSummary(data) {
+      const white = buildPlayerMetrics(data, "w");
+      const black = buildPlayerMetrics(data, "b");
+      const labels = [
+        ["excellent", "Excelente"], ["best", "Melhor"], ["great", "Ótimo"],
+        ["error", "Erro"], ["missed", "Chance Perdida"], ["blunder", "Capivarada"]
+      ];
+      const whiteName = headerPlayer(data.headers.White, "Brancas");
+      const blackName = headerPlayer(data.headers.Black, "Pretas");
+      const result = data.result && data.result !== "*" ? " · Resultado " + data.result : "";
+      let html = '<div class="game-story"><small>O que marcou esta partida</small>' + escapeHtml(buildGameStory(data)) + '</div>' +
+        '<div class="player-comparison">' +
+          '<div class="performance-player"><div class="performance-avatar white">♔</div><div style="min-width:0"><span class="performance-name">' + escapeHtml(whiteName) + '</span><span class="performance-accuracy">Precisão · ' + formatPercent(white.accuracy) + '</span><span class="performance-rating">' + formatRating(white.rating) + '<small>RATING DA PARTIDA · XADREZLAB</small></span></div></div>' +
+          '<div class="performance-player"><div class="performance-avatar black">♚</div><div style="min-width:0"><span class="performance-name">' + escapeHtml(blackName) + '</span><span class="performance-accuracy">Precisão · ' + formatPercent(black.accuracy) + '</span><span class="performance-rating">' + formatRating(black.rating) + '<small>RATING DA PARTIDA · XADREZLAB</small></span></div></div>' +
+        '</div>' +
+        buildEvaluationChart(data) +
+        '<div class="summary-block"><h3>Classificações dos jogadores</h3>' +
+          '<table class="classification-table"><thead><tr><th>Classificação</th><th>' + escapeHtml(whiteName) + '</th><th>' + escapeHtml(blackName) + '</th></tr></thead><tbody>';
+      labels.forEach(([key, label]) => {
+        html += '<tr><td><i class="category-dot ' + key + '"></i>' + label + '</td><td>' + white.categories[key] + '</td><td>' + black.categories[key] + '</td></tr>';
+      });
+      html += '</tbody></table><div class="summary-muted" style="margin-top:7px">Cada lance é contado uma única vez, para o jogador que o executou. “Chance Perdida” identifica uma continuação claramente vencedora que não foi aproveitada; os limites são heurísticos do XadrezLab.</div></div>' +
+        '<div class="summary-block"><h3>Estatísticas Avançadas</h3><div class="advanced-grid">' +
+          '<div class="advanced-stat"><div class="metric-pair"><span>Brancas<strong>' + formatMetric(white.opening) + '</strong></span><span>Pretas<strong>' + formatMetric(black.opening) + '</strong></span></div><span>Abertura</span><small>Desenvolvimento, presença central, estrutura de peões e roque.</small></div>' +
+          '<div class="advanced-stat"><div class="metric-pair"><span>Brancas<strong>' + (white.tactics === null ? "—" : Math.round(white.tactics)) + '</strong></span><span>Pretas<strong>' + (black.tactics === null ? "—" : Math.round(black.tactics)) + '</strong></span></div><span>Táticas</span><small>Precisão nas posições com capturas, xeques ou mudanças relevantes.</small></div>' +
+          '<div class="advanced-stat"><div class="metric-pair"><span>Brancas<strong>' + formatMetric(white.strategy) + '</strong></span><span>Pretas<strong>' + formatMetric(black.strategy) + '</strong></span></div><span>Estratégia</span><small>Qualidade posicional e sinais básicos de estrutura e atividade.</small></div>' +
+        '</div>' +
+        '<button id="toggleAllStatsBtn" class="btn ghost all-stats-btn" aria-expanded="false">＋ Ver Todas as Estatísticas</button>' +
+        '<div id="allStatsDetails" class="all-stats-detail">' +
+          '<div class="detail-stat-row"><span>Precisão média na abertura (até o 10º lance)</span><strong>' + formatPercent(white.openingAccuracy) + ' · ' + formatPercent(black.openingAccuracy) + '</strong></div>' +
+          '<div class="detail-stat-row"><span>Peças menores desenvolvidas no fim da abertura</span><strong>' + white.openingFeatures.development.toFixed(0) + ' · ' + black.openingFeatures.development.toFixed(0) + '</strong></div>' +
+          '<div class="detail-stat-row"><span>Presença nas quatro casas centrais</span><strong>' + white.openingFeatures.centerScore.toFixed(0) + ' · ' + black.openingFeatures.centerScore.toFixed(0) + '</strong></div>' +
+          '<div class="detail-stat-row"><span>Roque identificado</span><strong>' + (white.openingFeatures.castled ? "Sim" : "Não") + ' · ' + (black.openingFeatures.castled ? "Sim" : "Não") + '</strong></div>' +
+          '<div class="detail-stat-row"><span>Oportunidades táticas avaliadas</span><strong>' + white.tacticalOpportunities + ' · ' + black.tacticalOpportunities + '</strong></div>' +
+          '<div class="detail-stat-row"><span>Precisão nos lances não táticos</span><strong>' + formatPercent(white.nonTacticalAccuracy) + ' · ' + formatPercent(black.nonTacticalAccuracy) + '</strong></div>' +
+          '<div class="detail-stat-row"><span>Estrutura de peões (heurística)</span><strong>' + white.finalFeatures.pawnStructure.toFixed(0) + ' · ' + black.finalFeatures.pawnStructure.toFixed(0) + '</strong></div>' +
+          '<div class="detail-stat-row"><span>Perda média em centipawns</span><strong>' + Math.round(meanValue(white.rows.map(row => row.loss))) + ' · ' + Math.round(meanValue(black.rows.map(row => row.loss))) + '</strong></div>' +
+          '<div class="summary-muted" style="margin-top:8px">Indicadores de abertura e estratégia são aproximações de posição, não uma avaliação humana completa de planos, profilaxia, casas fracas ou qualidade de cálculo. Táticas usa apenas as oportunidades identificadas pelos sinais disponíveis nesta versão.</div>' +
+        '</div></div>' +
+        '<div class="summary-block"><h3>Momentos decisivos</h3>' + buildCriticalTable(data) + '</div>' +
+        '<div class="rating-note"><strong>Sobre o Rating da Partida:</strong> é um indicador experimental próprio do XadrezLab (escala interna de 100 a 2.500), calculado pela combinação de 75% da precisão e 25% da qualidade média das classificações. Não é Elo, não prevê seu nível permanente e não reproduz a fórmula privada do Chess.com. Os resultados podem variar com o tempo de análise e a profundidade do motor.</div>' +
+        '<div class="summary-muted" style="margin-top:9px">' + data.rows.length + ' lances examinados · ' + data.engine + ' · ' + Math.round(data.analysisTimeMs) + ' ms por posição' + result + '. As estatísticas e a revisão usam o mesmo conjunto de avaliações.</div>' +
+        '<div class="post-game-actions">' +
+          '<button id="shareSummaryBtn" class="btn">↗ Compartilhar</button>' +
+          '<button id="newGameBtn" class="btn ghost">＋ Nova partida</button>' +
+          '<button id="startReviewBtn" class="btn primary">Começar a Revisão →</button>' +
+        '</div>';
+      $("postGameContent").innerHTML = html;
+      $("postGameContent").querySelectorAll("[data-chart-ply]").forEach(point => {
+        const activate = () => openReviewAtPly(Number(point.getAttribute("data-chart-ply")));
+        point.addEventListener("click", activate);
+        point.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") { event.preventDefault(); activate(); }
+        });
+      });
+      $("postGameContent").querySelectorAll("[data-review-ply]").forEach(row => {
+        row.addEventListener("click", () => openReviewAtPly(Number(row.getAttribute("data-review-ply"))));
+      });
+      $("toggleAllStatsBtn").addEventListener("click", () => {
+        const details = $("allStatsDetails");
+        const open = details.style.display !== "block";
+        details.style.display = open ? "block" : "none";
+        $("toggleAllStatsBtn").textContent = open ? "− Ocultar Estatísticas" : "＋ Ver Todas as Estatísticas";
+        $("toggleAllStatsBtn").setAttribute("aria-expanded", String(open));
+      });
+      $("shareSummaryBtn").addEventListener("click", shareGameSummary);
+      $("newGameBtn").addEventListener("click", startNewGame);
+      $("startReviewBtn").addEventListener("click", showReviewView);
+    }
+
+    function showSummaryView() {
+      if (!analysisData) return;
+      $("analysisWorkspace").style.display = "none";
+      $("postGameView").style.display = "block";
+      window.scrollTo(0, 0);
+    }
+
+    function showReviewView() {
+      $("postGameView").style.display = "none";
+      $("analysisWorkspace").style.display = "grid";
+      if (analysisData) $("backToSummaryBtn").style.display = "inline-flex";
+      const board = $("board");
+      if (board) board.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function openReviewAtPly(ply) {
+      if (!analysisData) return;
+      showReviewView();
+      const index = clampValue(Number(ply) || 0, 0, analysisData.rows.length);
+      coachArrow = null;
+      selectedReviewPly = index;
+      if (index === 0) {
+        goToPly(0);
+        setCoachEmpty("Posição inicial", "O gráfico está mostrando a avaliação antes do primeiro lance. Escolha um lance para ver a explicação do professor.");
+        updateEvalDisplay(analysisData.positions[0].evaluation, analysisData.positions[0].fen);
+      } else {
+        const row = analysisData.rows[index - 1];
+        goToPly(index);
+        renderCoachMove(row);
+        updateEvalDisplay(analysisData.positions[index].evaluation, analysisData.positions[index].fen);
+      }
+      renderBoard();
+      $("board").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function startNewGame() {
+      analysisData = null;
+      reviewRows = [];
+      selectedReviewPly = 0;
+      coachArrow = null;
+      moveTimeline = [];
+      currentPly = 0;
+      selected = null;
+      gameHeaders = {};
+      game = new Chess();
+      initialFen = game.fen();
+      $("pgnInput").value = "";
+      $("report").className = "report-placeholder";
+      $("report").textContent = "Depois da próxima análise, o relatório aparecerá aqui.";
+      $("backToSummaryBtn").style.display = "none";
+      clearEvaluation();
+      setCoachEmpty("Nova partida", "Cole um PGN ou escolha um arquivo para começar outra análise.");
+      renderBoard();
+      updatePlayerStrip();
+      showReviewView();
+      const details = document.querySelector(".pgn-import");
+      if (details) {
+        details.open = true;
+        details.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      $("pgnInput").focus();
+      setNotice("Pronto para importar uma nova partida.", "info");
+    }
+
+    function makeShareText(data) {
+      const white = buildPlayerMetrics(data, "w");
+      const black = buildPlayerMetrics(data, "b");
+      const title = headerPlayer(data.headers.White, "Brancas") + " × " + headerPlayer(data.headers.Black, "Pretas");
+      return "XadrezLab · Resumo da partida\n" + title + "\n" +
+        "Precisão: " + formatPercent(white.accuracy) + " × " + formatPercent(black.accuracy) + "\n" +
+        "Rating XadrezLab: " + formatRating(white.rating) + " × " + formatRating(black.rating) + " (indicador experimental, não Elo)\n" +
+        "Melhor: " + white.categories.best + " × " + black.categories.best + "\n" +
+        "Excelente: " + white.categories.excellent + " × " + black.categories.excellent + "\n" +
+        "Ótimo: " + white.categories.great + " × " + black.categories.great + "\n" +
+        "Erro: " + white.categories.error + " × " + black.categories.error + "\n" +
+        "Chance Perdida: " + white.categories.missed + " × " + black.categories.missed + "\n" +
+        "Capivarada: " + white.categories.blunder + " × " + black.categories.blunder + "\n\n" +
+        buildGameStory(data) + "\n\nGerado pelo XadrezLab.";
+    }
+
+    async function shareGameSummary() {
+      if (!analysisData) return;
+      const text = makeShareText(analysisData);
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "Resumo da partida · XadrezLab", text });
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          setNotice("Resumo copiado. Agora você pode colar onde quiser.", "info");
+          return;
+        }
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+      }
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      field.select();
+      let copied = false;
+      try { copied = document.execCommand("copy"); } catch (_) {}
+      field.remove();
+      setNotice(copied ? "Resumo copiado para compartilhar." : "Não consegui abrir o compartilhamento ou copiar automaticamente. Use o texto da revisão.", "info");
+    }
+
+'''
+html = html[:analysis_start] + analysis_code + html[report_start:]
+
+# The legacy report is no longer rendered inline; the summary view above is the post-game landing screen.
+legacy_report_start = html.index("    function renderReport(rows) {")
+legacy_report_end = html.index("    function escapeHtml(value) {", legacy_report_start)
+html = html[:legacy_report_start] + html[legacy_report_end:]
+
+# Reset cached analysis whenever the underlying game changes.
+make_start = html.index("    function makeMove(move) {")
+make_end = html.index("    function parseInfo(line)", make_start)
+section = html[make_start:make_end]
+if section.count("        reviewRows = [];") != 1:
+    raise SystemExit("invalidação do cache em makeMove: marcador inesperado")
+section = section.replace("        reviewRows = [];", "        analysisData = null;\n        $(\"backToSummaryBtn\").style.display = \"none\";\n        reviewRows = [];")
+html = html[:make_start] + section + html[make_end:]
+
+apply_start = html.index("    function applyBestMove() {")
+apply_end = html.index("    async function analyzeCurrentPosition()", apply_start)
+section = html[apply_start:apply_end]
+if section.count("        reviewRows = [];") != 1:
+    raise SystemExit("invalidação do cache em applyBestMove: marcador inesperado")
+section = section.replace("        reviewRows = [];", "        analysisData = null;\n        $(\"backToSummaryBtn\").style.display = \"none\";\n        reviewRows = [];")
+html = html[:apply_start] + section + html[apply_end:]
+
+pgn_start = html.index("    function loadPgn() {")
+pgn_end = html.index("    async function copyPgn() {", pgn_start)
+section = html[pgn_start:pgn_end]
+if section.count("        reviewRows = [];") != 1:
+    raise SystemExit("invalidação do cache em loadPgn: marcador inesperado")
+section = section.replace("        reviewRows = [];", "        analysisData = null;\n        $(\"backToSummaryBtn\").style.display = \"none\";\n        reviewRows = [];")
+html = html[:pgn_start] + section + html[pgn_end:]
+
+# Update the existing reset action and add navigation to/from the new summary screen.
+reset_start = html.index('      bind("resetBtn", () => {', html.index("    function connectControls()"))
+reset_end = html.index('      bind("goStartBtn"', reset_start)
+reset_section = html[reset_start:reset_end]
+if reset_section.count("        reviewRows = [];") != 1:
+    raise SystemExit("reset do cache: marcador inesperado")
+reset_section = reset_section.replace("        reviewRows = [];", "        analysisData = null;\n        reviewRows = [];")
+reset_section = reset_section.replace('        coachArrow = null;', '        coachArrow = null;\n        $("backToSummaryBtn").style.display = "none";')
+html = html[:reset_start] + reset_section + html[reset_end:]
+
+replace_once(
+    '      bind("exportPgnBtn", copyPgn);',
+    '      bind("exportPgnBtn", copyPgn);\n      bind("backToSummaryBtn", showSummaryView);',
+    "ação para voltar ao resumo",
+)
+
+# Update the report placeholder and version string in the visible UI.
+replace_once(
+    'Depois da análise, o resumo e os momentos críticos da partida aparecerão aqui. Toque em um lance para o professor explicar.',
+    'O relatório pós-partida será exibido em uma tela própria quando a análise terminar.',
+    "texto do relatório legado",
+)
+# Update the generated-project README with the scoring methodology and its limitations.
+readme_path = root / "README.md"
+if readme_path.exists():
+    readme = readme_path.read_text(encoding="utf-8")
+    readme = readme.replace("XadrezLab — Android v0.7", "XadrezLab — Android v0.8")
+    readme = readme.replace("XadrezLab v0.7.0", "XadrezLab v0.8.0")
+    readme = readme.replace(
+        "- Navegação lance a lance; tocar no histórico atualiza o comentário do professor e a posição do tabuleiro.",
+        "- Navegação lance a lance; tocar no histórico atualiza o comentário do professor e a posição do tabuleiro.\n- Tela pós-partida com comentário contextualizado, comparação dos jogadores, precisão, classificações, rating próprio e estatísticas avançadas.\n- Gráfico de avaliação preenchido e interativo: tocar em um ponto abre a posição correspondente na revisão.\n- Compartilhamento do resumo e ação para iniciar uma nova importação.\n- Um único conjunto de avaliações Stockfish é compartilhado pelo relatório e pela revisão individual."
+    )
+    readme = readme.replace(
+        "- A classificação por centipawns é aproximada e não representa uma métrica oficial de precisão de plataformas de xadrez.",
+        "- A precisão por lance usa a curva Win%/Accuracy% publicada pelo Lichess; a agregação por partida é uma adaptação interna e não pretende reproduzir a pontuação completa do Lichess.\n- O Rating da Partida é um indicador experimental XadrezLab (100–2.500), não Elo, não calibrado com uma base de jogadores e não iguala a fórmula proprietária do Chess.com.\n- Abertura, táticas e estratégia usam heurísticas objetivas simples; não equivalem a uma avaliação humana completa de planos ou temas táticos."
+    )
+    readme_path.write_text(readme, encoding="utf-8")
+
+index.write_text(html, encoding="utf-8")
+print("XadrezLab v0.8: tela pós-partida, métricas, gráfico interativo e cache de análise aplicados.")

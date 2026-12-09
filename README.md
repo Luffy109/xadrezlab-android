@@ -1,45 +1,67 @@
-# XadrezLab — Android v0.7
+# XadrezLab — Android v0.8
 
 Aplicativo Android para jogar, estudar e revisar partidas de xadrez. O tabuleiro, as regras e a análise do Stockfish funcionam localmente no aparelho.
 
-## Recursos desta versão
+## O que há nesta versão
 
-- Tela única de análise: tabuleiro, histórico, avaliação e professor ficam juntos.
+- Tela de análise com tabuleiro, histórico, avaliação e professor Mestre Xeque integrados.
 - Importação de PGN por texto ou arquivo, com nomes dos jogadores lidos das tags `White` e `Black`.
-- Professor-personagem Mestre Xeque, que comenta todos os lances depois da análise da partida.
-- Seta no tabuleiro para visualizar a melhor alternativa na posição selecionada.
-- Navegação lance a lance; tocar no histórico atualiza o comentário do professor e a posição do tabuleiro.
-- Análise de posição individual, análise completa da partida e resumo dos momentos críticos.
-- Aplicação da melhor jogada sugerida no tabuleiro.
+- Revisão lance a lance com classificação, explicação, melhor alternativa e seta no tabuleiro.
+- **Resumo pós-partida** com comentário contextualizado sobre acontecimentos reais da partida.
+- Gráfico da avaliação do Stockfish com área preenchida, referência de equilíbrio, marcadores por classificação e pontos clicáveis para abrir a revisão na posição correspondente.
+- Comparação de precisão, rating experimental e contagem de classificações para brancas e pretas.
+- Estatísticas avançadas de abertura, táticas e estratégia, com detalhes adicionais expansíveis.
+- Compartilhamento do resumo por meio do menu do Android ou cópia do texto; opção de iniciar nova partida.
+- O resumo e o professor reutilizam o mesmo conjunto de avaliações do motor. Abrir o resumo ou navegar para a revisão não inicia uma segunda análise.
 
-## Referências de design e arquitetura
+## Precisão e métricas
 
-A interface segue padrões de análise e aprendizagem presentes no Chess.com e no Lichess: tabuleiro sempre visível, navegação pelas jogadas, avaliação visual, variantes clicáveis e revisão de erros. O código do Lichess é público sob AGPL-3.0/GPL-3.0; o XadrezLab implementa seus próprios componentes e adapta ideias de interação à arquitetura Android WebView existente.
+A precisão por lance usa a curva Win%/Accuracy% publicada pelo Lichess, que converte a perda de probabilidade de vitória entre a melhor continuação e a jogada realizada em um valor percentual. A agregação por partida do XadrezLab usa uma adaptação simplificada com ponderação por volatilidade e média harmônica; ela **não é idêntica** à implementação completa do Lichess nem à métrica de precisão do Chess.com.
 
-## Gerar o APK
+As classificações desta versão usam limites heurísticos baseados na perda de avaliação em centipawns:
 
-O repositório contém um fluxo automático de compilação no GitHub Actions.
+- **Melhor:** a jogada realizada coincide com a primeira escolha do motor.
+- **Excelente:** perda de até 18 centipawns.
+- **Ótimo:** perda acima de 18 e até 65 centipawns.
+- **Erro:** perda acima de 65 e até 220 centipawns.
+- **Capivarada:** perda acima de 220 centipawns.
+- **Chance Perdida:** caso especial em que o motor encontra uma vantagem claramente vencedora, mas a jogada não a aproveita.
 
-1. Abra a aba **Actions**.
+Os limites são escolhas de produto do XadrezLab, não classificações oficiais de outra plataforma.
+
+O **Rating da Partida** é um indicador experimental próprio, separado de Elo: `100 + 24 × (0,75 × precisão + 0,25 × qualidade das classificações)`. A qualidade das classificações é calculada pela média dos pesos internos: Melhor 100, Excelente 94, Ótimo 84, Erro 43, Chance Perdida 28 e Capivarada 8. O resultado é limitado pela escala natural aproximada de 100 a 2.500. Ele não foi calibrado com uma base de jogadores, não estima o Elo permanente e não reproduz a fórmula proprietária do Chess.com.
+
+Abertura, táticas e estratégia são indicadores educacionais aproximados. Abertura combina precisão dos primeiros lances com sinais de desenvolvimento, ocupação central, estrutura de peões e roque. Táticas considera lances com capturas, xeques e mudanças relevantes de avaliação. Estratégia combina precisão de lances não táticos com indicadores posicionais simples. Esses indicadores não substituem análise humana de planos, profilaxia, casas fracas ou cálculo de variantes.
+
+## Compilar o APK
+
+O repositório contém um fluxo automático no GitHub Actions:
+
+1. Abra **Actions**.
 2. Selecione **Build XadrezLab APK** e abra a execução mais recente.
-3. Baixe **XadrezLab-Android-APK**.
+3. Baixe o artefato **XadrezLab-Android-APK**.
 4. Extraia o ZIP e instale `app-debug.apk` no Android.
 
-O APK é uma compilação de depuração, não uma versão assinada para a Play Store. Como as compilações de depuração podem usar chaves diferentes, talvez seja necessário desinstalar uma versão antiga antes de instalar a nova.
+O APK é uma compilação de depuração, não uma versão assinada para a Play Store. Como compilações de depuração podem usar chaves diferentes, talvez seja necessário desinstalar a versão anterior antes de instalar a nova.
 
 ## Desempenho e privacidade
 
 - chess.js e os arquivos JavaScript/WebAssembly do Stockfish são incluídos no APK. Depois da instalação, a análise funciona sem downloads externos.
-- As partidas são analisadas no próprio aparelho; o PGN não é enviado a um servidor do XadrezLab.
-- A análise individual oferece limites de tempo de aproximadamente 0,9 s, 1,6 s e 3 s.
-- A análise completa examina cada posição da partida com limites de tempo configuráveis. A classificação e as explicações são aproximadas.
-- O motor utiliza Stockfish 19.0.1 Lite Single-Thread para manter boa compatibilidade com aparelhos Android.
+- As partidas são analisadas localmente; o PGN não é enviado a um servidor do XadrezLab.
+- O motor utiliza Stockfish 19.0.1 Lite Single-Thread para manter compatibilidade com aparelhos Android.
+- A profundidade e o tempo disponíveis influenciam as avaliações e, consequentemente, as métricas do relatório.
 
-## Limitações conhecidas e próximos passos
+## Referências de metodologia e design
 
-- As explicações são baseadas na avaliação do motor, na variante principal e em sinais objetivos simples; ainda não reconhecem todos os temas táticos específicos.
-- A aba de aulas e o bot de treino de aberturas e finais estão planejados para versões futuras.
-- A classificação por centipawns é aproximada e não representa uma métrica oficial de precisão de plataformas de xadrez.
+- [Lichess — Accuracy](https://lichess.org/page/accuracy): documentação pública da curva Win%/Accuracy% e considerações sobre a agregação por partida.
+- [Chess.com — How is Game Rating calculated in Game Review?](https://support.chess.com/en/articles/10773754-how-is-game-rating-calculated-in-game-review): descrição pública do indicador de desempenho por partida. O XadrezLab não afirma reproduzir sua fórmula.
+- A interface adapta padrões de análise e aprendizagem conhecidos em plataformas de xadrez, mantendo componentes e implementação próprios.
+
+## Próximos passos
+
+- Melhorar o reconhecimento de temas táticos específicos, como ataques descobertos, cravadas, garfos e peças sobrecarregadas.
+- Refinar os indicadores posicionais com explicações que mostrem por que uma estrutura ou plano é bom ou ruim.
+- Desenvolver um módulo separado de aulas e treino contra o bot para aberturas e finais.
 
 ## Dependências e licenças
 
