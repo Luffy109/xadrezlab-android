@@ -4,7 +4,7 @@ Aplicativo Android de xadrez com análise local do Stockfish, revisão guiada pe
 
 ## Novidades da versão 1.3
 
-- Academia XadrezLab com biblioteca pesquisável de 28 aulas originais sobre fundamentos, aberturas, táticas, estratégia e finais.
+- Academia XadrezLab com biblioteca pesquisável de 30 aulas originais sobre fundamentos, aberturas, táticas, estratégia e finais.
 - Aulas organizadas por nível, categoria e duração, com pesquisa por assunto e acompanhamento de progresso local.
 - Exercícios interativos no tabuleiro: o aplicativo valida a legalidade do lance e confere a solução.
 - Plano de estudo adaptativo a partir das últimas 30 partidas analisadas, considerando o lado escolhido pelo jogador.
