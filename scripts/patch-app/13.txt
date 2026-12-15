@@ -1148,6 +1148,18 @@ app_functions = r'''    const SAVED_GAMES_KEY = "xadrezlab.savedGames.v1";
       loadPgn();
     }
 
+    replace_once(
+      '''      gameHeaders = game.header();
+      connectControls();
+      renderBoard();''',
+      '''      gameHeaders = game.header();
+      connectControls();
+      renderDashboard();
+      navigateAppView("home");
+      renderBoard();''',
+      "inicialização do painel e da navegação",
+    );
+
 '''
 insert_at = html.index("    function connectControls() {");
 html = html[:insert_at] + app_functions + html[insert_at:];
@@ -1207,7 +1219,10 @@ replace_once(
         renderSavedGames();
         renderDashboard();
       });
-      bind("homeResumeBtn", () => navigateAppView("analysis"));
+      const currentGameCard = $("homeCurrentGame");
+      if (currentGameCard) currentGameCard.addEventListener("click", event => {
+        if (event.target.closest("#homeResumeBtn")) navigateAppView("analysis");
+      });
 
       const gamesList = $("gamesList");
       if (gamesList) gamesList.addEventListener("click", event => {
@@ -1217,19 +1232,6 @@ replace_once(
       });
 ''' ,
     "navegação e atalhos da tela inicial",
-)
-
-# Ensure the app opens on the dashboard, while the original analysis desk remains one tap away.
-replace_once(
-    '''      bind("exportPgnBtn", copyPgn);
-
-      const fileInput = $("pgnFileInput");''',
-    '''      bind("exportPgnBtn", copyPgn);
-      renderDashboard();
-      navigateAppView("home");
-
-      const fileInput = $("pgnFileInput");''',
-    "inicializar a navegação mobile",
 )
 
 index.write_text(html, encoding="utf-8")
