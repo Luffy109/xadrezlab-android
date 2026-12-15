@@ -669,5 +669,571 @@ replace_once(
     "limpar marcações em nova partida",
 )
 
+
+# XadrezLab v1.0 — mobile-first app shell, useful home, local game library and navigation.
+css_v10 = r"""
+    body {
+      background:
+        radial-gradient(ellipse at 50% -18rem,#304633 0,transparent 42rem),
+        linear-gradient(160deg,#171b18,#1d211d 58%,#171b18);
+      padding-bottom:calc(86px + env(safe-area-inset-bottom));
+    }
+    .shell { max-width:1080px; padding:12px 14px 24px; }
+    .shell > header {
+      position:relative; z-index:20; align-items:center;
+      margin:0 0 13px; padding:3px 1px 8px;
+    }
+    .brand { gap:10px; }
+    .brand-mark {
+      width:43px; height:43px; border-radius:14px;
+      background:linear-gradient(145deg,#c6e88b,#78a944);
+      color:#1d2a18; box-shadow:0 8px 22px #8fbe4f2b;
+      font-size:25px;
+    }
+    h1 { font-size:clamp(21px,4vw,27px); letter-spacing:-.8px; }
+    .subhead { font-size:10px; letter-spacing:.1px; }
+    .header-actions { gap:7px; }
+    .engine-pill {
+      padding:7px 9px; border-radius:999px; font-size:9px;
+      background:#202722; border-color:#435242;
+    }
+    .intro.hero { display:none !important; }
+    .app-view { display:none; min-height:55vh; }
+    .app-view.active { display:block; animation:appViewIn .18s ease-out; }
+    @keyframes appViewIn {
+      from { opacity:.55; transform:translateY(5px); }
+      to { opacity:1; transform:translateY(0); }
+    }
+    .home-welcome {
+      display:flex; align-items:flex-start; justify-content:space-between;
+      gap:12px; margin:4px 1px 15px;
+    }
+    .home-welcome .eyebrow { font-size:9px; letter-spacing:1.5px; }
+    .home-welcome h2 {
+      margin:4px 0 3px; color:#f3f5ed; font-size:23px;
+      line-height:1.08; letter-spacing:-.65px;
+    }
+    .home-welcome p { margin:0; color:#aeb9aa; font-size:11px; line-height:1.5; }
+    .home-engine-pill {
+      display:inline-flex; align-items:center; gap:7px; flex-shrink:0;
+      padding:8px 10px; border:1px solid #40523d; border-radius:999px;
+      background:#222b22; color:#cbd7c2; font-size:9px; font-weight:800;
+      white-space:nowrap;
+    }
+    .home-engine-dot { width:7px; height:7px; border-radius:50%; background:#d4ad5a; }
+    .home-engine-dot.ready { background:#91c85c; box-shadow:0 0 0 3px #91c85c20; }
+    .home-engine-dot.error { background:#e87979; }
+    .home-hero {
+      position:relative; overflow:hidden; display:flex; align-items:flex-end;
+      justify-content:space-between; gap:15px; min-height:190px;
+      padding:20px; margin-bottom:15px; border:1px solid #66834d;
+      border-radius:19px; background:
+        radial-gradient(circle at 83% 18%,#c2e88b40,transparent 9rem),
+        linear-gradient(118deg,#365532 0%,#28452d 55%,#1c3425 100%);
+      box-shadow:0 15px 34px #0003,inset 0 1px #ffffff20;
+    }
+    .home-hero:after {
+      content:"♞"; position:absolute; right:7%; top:-33px;
+      color:#d5edb52b; font-size:175px; line-height:1;
+      transform:rotate(12deg); pointer-events:none;
+    }
+    .home-hero-copy { position:relative; z-index:1; max-width:520px; }
+    .home-hero-kicker { color:#d0e8af; font-size:9px; font-weight:900; letter-spacing:1.55px; }
+    .home-hero h3 { margin:8px 0 7px; color:#fbfff5; font-size:25px; line-height:1.06; letter-spacing:-.8px; }
+    .home-hero p { margin:0; max-width:440px; color:#d4e2ce; font-size:11px; line-height:1.55; }
+    .home-primary {
+      position:relative; z-index:2; flex-shrink:0; min-height:43px;
+      padding:11px 15px; border:1px solid #c2e88b; border-radius:10px;
+      background:linear-gradient(180deg,#9ccc5c,#77ad42);
+      color:#192515; font-size:12px; font-weight:900;
+      box-shadow:0 3px 0 #527c30,0 8px 18px #0002;
+    }
+    .home-primary:active { transform:translateY(1px); box-shadow:0 2px 0 #527c30; }
+    .home-section-heading {
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px; margin:22px 1px 10px;
+    }
+    .home-section-heading h3 { margin:2px 0 0; color:#f0f3eb; font-size:15px; letter-spacing:-.2px; }
+    .home-section-heading .eyebrow { font-size:8px; }
+    .home-text-action {
+      border:0; background:transparent; color:#a9d477;
+      padding:7px 3px; font-size:10px; font-weight:850;
+    }
+    .home-action-grid {
+      display:grid; grid-template-columns:1fr 1fr; gap:10px;
+    }
+    .home-action-card {
+      display:flex; align-items:center; gap:11px; width:100%; min-height:78px;
+      padding:12px; text-align:left; border:1px solid #3d493d; border-radius:13px;
+      background:linear-gradient(145deg,#2b342c,#222923);
+      color:#eff3e9; box-shadow:0 8px 18px #0002;
+    }
+    .home-action-card:active { transform:translateY(1px); background:#354236; }
+    .home-action-icon {
+      display:grid; place-items:center; flex-shrink:0; width:39px; height:39px;
+      border-radius:11px; background:#3b5233; color:#d0e8a6; font-size:22px;
+    }
+    .home-action-copy { min-width:0; flex:1; }
+    .home-action-copy strong { display:block; font-size:11px; line-height:1.25; }
+    .home-action-copy small { display:block; margin-top:4px; color:#aab6a5; font-size:9px; line-height:1.35; }
+    .home-action-arrow { color:#a9d477; font-size:19px; }
+    .home-current-card {
+      display:flex; align-items:center; gap:12px; min-height:88px;
+      padding:13px; border:1px solid #414c40; border-radius:14px;
+      background:linear-gradient(145deg,#293129,#202720);
+    }
+    .home-current-board {
+      display:grid; place-items:center; flex-shrink:0; width:58px; height:58px;
+      border:1px solid #72825d; border-radius:7px;
+      background:repeating-conic-gradient(#78945d 0 25%,#e1e8c9 0 50%) 50% / 20px 20px;
+      color:#23301e; font-size:32px; text-shadow:0 1px #fff;
+    }
+    .home-current-copy { min-width:0; flex:1; }
+    .home-current-copy strong { display:block; color:#f0f4e9; font-size:12px; overflow-wrap:anywhere; }
+    .home-current-copy small { display:block; margin-top:4px; color:#aab6a4; font-size:9px; }
+    .home-current-open {
+      flex-shrink:0; padding:9px 11px; border:1px solid #617a4d; border-radius:9px;
+      background:#3a5332; color:#d7edbb; font-size:10px; font-weight:850;
+    }
+    .home-empty {
+      padding:17px; border:1px dashed #485647; border-radius:13px;
+      color:#aeb8a9; background:#222922; text-align:center; font-size:11px; line-height:1.55;
+    }
+    .home-stats {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px;
+    }
+    .home-stat {
+      padding:11px 10px; border:1px solid #3c483b; border-radius:11px;
+      background:#242c24;
+    }
+    .home-stat strong { display:block; color:#eaf2e2; font-size:18px; font-variant-numeric:tabular-nums; }
+    .home-stat span { display:block; margin-top:3px; color:#9eac98; font-size:8px; font-weight:800; letter-spacing:.3px; text-transform:uppercase; }
+    .app-page-head { margin:5px 1px 16px; }
+    .app-page-head .eyebrow { font-size:9px; }
+    .app-page-head h2 { margin:4px 0; color:#f0f3ea; font-size:23px; letter-spacing:-.6px; }
+    .app-page-head p { margin:0; color:#aab5a5; font-size:11px; line-height:1.5; }
+    .games-list { display:grid; gap:9px; }
+    .saved-game-card {
+      display:flex; align-items:center; gap:11px; width:100%; min-height:76px;
+      padding:11px; text-align:left; border:1px solid #3e493d; border-radius:13px;
+      background:linear-gradient(145deg,#2b342c,#222923); color:#eff3e9;
+    }
+    .saved-game-card:active { background:#354236; }
+    .saved-game-board {
+      display:grid; place-items:center; flex-shrink:0; width:49px; height:49px;
+      border:1px solid #637453; border-radius:6px;
+      background:repeating-conic-gradient(#78945d 0 25%,#e1e8c9 0 50%) 50% / 16px 16px;
+      color:#23301e; font-size:27px; text-shadow:0 1px #fff;
+    }
+    .saved-game-copy { flex:1; min-width:0; }
+    .saved-game-copy strong { display:block; font-size:11px; line-height:1.35; overflow-wrap:anywhere; }
+    .saved-game-copy small { display:block; margin-top:4px; color:#aab6a4; font-size:9px; }
+    .saved-game-arrow { color:#a9d477; font-size:20px; }
+    .app-info-card {
+      margin-top:12px; padding:14px; border:1px solid #3e493d;
+      border-radius:13px; background:#242c24; color:#dce5d5;
+    }
+    .app-info-card strong { display:block; font-size:12px; }
+    .app-info-card p { margin:6px 0 0; color:#aab6a4; font-size:10px; line-height:1.55; }
+    .app-settings-row {
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      padding:13px; margin-bottom:8px; border:1px solid #3e493d; border-radius:12px;
+      background:#252d25; color:#e8eee3;
+    }
+    .app-settings-row span { font-size:11px; font-weight:750; }
+    .app-settings-row small { display:block; margin-top:3px; color:#aab6a4; font-size:9px; font-weight:400; }
+    .app-settings-row button {
+      padding:8px 10px; border:1px solid #5b6b4f; border-radius:8px;
+      background:#303b2d; color:#d7e9c0; font-size:9px; font-weight:850;
+    }
+    .app-bottom-nav {
+      position:fixed; z-index:999; left:50%; bottom:0; transform:translateX(-50%);
+      display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px;
+      width:min(100%,720px); padding:7px 9px calc(7px + env(safe-area-inset-bottom));
+      border:1px solid #414b40; border-bottom:0; border-radius:17px 17px 0 0;
+      background:rgba(29,34,29,.97); box-shadow:0 -10px 30px #0004;
+      backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    }
+    .app-nav-item {
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      gap:3px; min-height:52px; padding:5px 3px; border:1px solid transparent;
+      border-radius:10px; background:transparent; color:#8e998c;
+      font:inherit; cursor:pointer;
+    }
+    .app-nav-icon { font-size:21px; line-height:1.05; }
+    .app-nav-label { font-size:9px; font-weight:800; letter-spacing:.15px; }
+    .app-nav-item.active { color:#d7efbb; background:#33452e; border-color:#536d45; }
+    .app-nav-item.active .app-nav-icon { color:#a8d875; }
+    #analysisView { padding-bottom:10px; }
+    #analysisView .workspace { margin-top:4px; }
+    #analysisView .footer-note { margin-top:13px; }
+    @media(max-width:700px) {
+      .shell { padding-left:11px; padding-right:11px; }
+      .shell > header { padding-bottom:7px; }
+      .brand-mark { width:39px; height:39px; }
+      .home-hero { display:block; min-height:0; padding:17px; }
+      .home-hero h3 { max-width:310px; font-size:23px; }
+      .home-primary { margin-top:14px; width:100%; }
+      .home-action-grid { gap:8px; }
+      .home-action-card { min-height:83px; padding:10px 9px; gap:8px; }
+      .home-action-icon { width:34px; height:34px; font-size:19px; }
+      .home-action-copy strong { font-size:10px; }
+      .home-action-copy small { font-size:8px; }
+      #analysisView .workspace { grid-template-columns:1fr; }
+      #analysisView .panel { padding:12px; border-radius:15px; }
+    }
+    @media(max-width:390px) {
+      .home-welcome { display:block; }
+      .home-engine-pill { margin-top:9px; }
+      .home-current-card { gap:8px; padding:10px; }
+      .home-current-board { width:48px; height:48px; font-size:26px; }
+      .home-current-open { padding:8px; font-size:9px; }
+      .app-nav-label { font-size:8px; }
+    }
+    @media(min-width:900px) {
+      .shell { padding-left:22px; padding-right:22px; }
+      .home-hero { min-height:210px; padding:25px 28px; }
+      .home-hero h3 { font-size:30px; }
+      .home-hero p { font-size:12px; }
+      .app-bottom-nav { bottom:12px; border:1px solid #414b40; border-radius:15px; }
+      body { padding-bottom:105px; }
+    }
+"""
+replace_once("</style>", css_v10 + "\n  </style>", "sistema visual mobile v1.0")
+
+# Place the existing analysis desk inside its own tab, preserving every existing control and ID.
+notice_marker = '    <div id="notice" class="notice" role="status"></div>'
+footer_marker = '    <div class="footer-note">'
+notice_start = html.index(notice_marker)
+footer_start = html.index(footer_marker, notice_start)
+footer_end = html.index("</div>", footer_start) + len("</div>")
+analysis_markup = html[notice_start:footer_end]
+
+home_markup = r'''    <section id="homeView" class="app-view active" aria-label="Início">
+      <div class="home-welcome">
+        <div>
+          <div class="eyebrow">SEU ESPAÇO DE XADREZ</div>
+          <h2>Bem-vindo ao XadrezLab.</h2>
+          <p>Analise suas partidas, entenda seus lances e evolua no seu ritmo.</p>
+        </div>
+        <div class="home-engine-pill"><span id="homeEngineDot" class="home-engine-dot"></span><span id="homeEngineState">Preparando Stockfish</span></div>
+      </div>
+
+      <section class="home-hero">
+        <div class="home-hero-copy">
+          <div class="home-hero-kicker">ANALISAR · ENTENDER · EVOLUIR</div>
+          <h3>Cada partida tem algo a ensinar.</h3>
+          <p>Importe um PGN e descubra onde estavam as melhores decisões. Suas partidas são analisadas localmente no aparelho.</p>
+        </div>
+        <button id="homeImportBtn" class="home-primary" type="button">＋ Importar partida</button>
+      </section>
+
+      <div class="home-section-heading">
+        <div><div class="eyebrow">COMECE POR AQUI</div><h3>O que você quer fazer?</h3></div>
+      </div>
+      <div class="home-action-grid">
+        <button id="homeAnalyzeBtn" class="home-action-card" type="button">
+          <span class="home-action-icon">⌕</span>
+          <span class="home-action-copy"><strong>Analisar partida</strong><small>Revise os lances com o Stockfish.</small></span>
+          <span class="home-action-arrow">›</span>
+        </button>
+        <button id="homeBoardBtn" class="home-action-card" type="button">
+          <span class="home-action-icon">♟</span>
+          <span class="home-action-copy"><strong>Abrir tabuleiro</strong><small>Explore uma posição ou jogue.</small></span>
+          <span class="home-action-arrow">›</span>
+        </button>
+        <button id="homeGamesBtn" class="home-action-card" type="button">
+          <span class="home-action-icon">▤</span>
+          <span class="home-action-copy"><strong>Minhas partidas</strong><small>Abra partidas importadas recentemente.</small></span>
+          <span class="home-action-arrow">›</span>
+        </button>
+        <button id="homeTeacherBtn" class="home-action-card" type="button">
+          <span class="home-action-icon">♞</span>
+          <span class="home-action-copy"><strong>Mestre Xeque</strong><small>Veja explicações e alternativas.</small></span>
+          <span class="home-action-arrow">›</span>
+        </button>
+      </div>
+
+      <div class="home-section-heading">
+        <div><div class="eyebrow">RETOMAR</div><h3>Partida atual</h3></div>
+        <button id="homeAllGamesBtn" class="home-text-action" type="button">Ver histórico ›</button>
+      </div>
+      <div id="homeCurrentGame" class="home-current-card">
+        <div class="home-current-board">♟</div>
+        <div class="home-current-copy"><strong>Nenhuma partida carregada</strong><small>Importe um arquivo PGN para começar sua revisão.</small></div>
+      </div>
+
+      <div class="home-stats">
+        <div class="home-stat"><strong id="homeMoveCount">0</strong><span>Lances atuais</span></div>
+        <div class="home-stat"><strong id="homeSavedCount">0</strong><span>Partidas salvas</span></div>
+        <div class="home-stat"><strong id="homeAnalysisState">—</strong><span>Revisão</span></div>
+      </div>
+    </section>
+
+    <section id="analysisView" class="app-view" aria-label="Analisar">
+''' + analysis_markup + r'''    </section>
+
+    <section id="gamesView" class="app-view" aria-label="Partidas">
+      <div class="app-page-head">
+        <div class="eyebrow">SUA BIBLIOTECA LOCAL</div>
+        <h2>Minhas partidas</h2>
+        <p>As partidas importadas ficam salvas neste aparelho para você abrir e revisar novamente.</p>
+      </div>
+      <div id="gamesList" class="games-list">
+        <div class="home-empty">Suas partidas importadas aparecerão aqui.</div>
+      </div>
+      <div class="app-info-card">
+        <strong>Privacidade primeiro</strong>
+        <p>O histórico desta tela é armazenado localmente no aplicativo. Seus arquivos PGN não são enviados para um servidor do XadrezLab.</p>
+      </div>
+    </section>
+
+    <section id="moreView" class="app-view" aria-label="Mais">
+      <div class="app-page-head">
+        <div class="eyebrow">XADREZLAB</div>
+        <h2>Mais opções</h2>
+        <p>Informações do aplicativo e gerenciamento dos dados salvos neste aparelho.</p>
+      </div>
+      <div class="app-settings-row">
+        <div><span>Motor de análise</span><small>Stockfish 19.0.1 · execução local</small></div>
+        <span id="moreEngineState">Carregando…</span>
+      </div>
+      <div class="app-settings-row">
+        <div><span>Histórico de partidas</span><small>Apaga apenas as partidas guardadas localmente.</small></div>
+        <button id="clearSavedGamesBtn" type="button">Limpar histórico</button>
+      </div>
+      <div class="app-info-card">
+        <strong>Sobre o XadrezLab</strong>
+        <p>Um laboratório pessoal de xadrez para estudar posições, revisar partidas e compreender decisões com a ajuda do Stockfish e do Mestre Xeque.</p>
+        <p>Versão 1.0 · Análises realizadas no próprio aparelho.</p>
+      </div>
+    </section>
+
+    <nav id="appBottomNav" class="app-bottom-nav" aria-label="Navegação principal">
+      <button class="app-nav-item active" type="button" data-app-view="home" aria-current="page"><span class="app-nav-icon">⌂</span><span class="app-nav-label">Início</span></button>
+      <button class="app-nav-item" type="button" data-app-view="analysis"><span class="app-nav-icon">♟</span><span class="app-nav-label">Analisar</span></button>
+      <button class="app-nav-item" type="button" data-app-view="games"><span class="app-nav-icon">▤</span><span class="app-nav-label">Partidas</span></button>
+      <button class="app-nav-item" type="button" data-app-view="more"><span class="app-nav-icon">☰</span><span class="app-nav-label">Mais</span></button>
+    </nav>
+'''
+html = html[:notice_start] + home_markup + html[footer_end:]
+
+# Add the local game library and tab actions before the existing control wiring.
+app_functions = r'''    const SAVED_GAMES_KEY = "xadrezlab.savedGames.v1";
+
+    function appEscape(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[character]);
+    }
+
+    function readSavedGames() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(SAVED_GAMES_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.pgn === "string") : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveImportedGame(pgn) {
+      const cleanPgn = String(pgn || "").trim();
+      if (!cleanPgn) return;
+      try {
+        const games = readSavedGames().filter(item => item.pgn !== cleanPgn);
+        games.unshift({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+          white: headerPlayer(gameHeaders.White, "Brancas"),
+          black: headerPlayer(gameHeaders.Black, "Pretas"),
+          date: new Date().toISOString(),
+          plies: moveTimeline.length,
+          pgn: cleanPgn.slice(0, 120000)
+        });
+        localStorage.setItem(SAVED_GAMES_KEY, JSON.stringify(games.slice(0, 20)));
+      } catch (error) {
+        console.warn("Não foi possível guardar a partida localmente:", error);
+      }
+    }
+
+    function renderDashboard() {
+      const engineText = engineReady ? "Stockfish pronto" : "Preparando Stockfish";
+      const engineDot = $("homeEngineDot");
+      const engineState = $("homeEngineState");
+      const moreEngine = $("moreEngineState");
+      if (engineState) engineState.textContent = engineText;
+      if (moreEngine) moreEngine.textContent = engineReady ? "Pronto" : "Carregando";
+      if (engineDot) {
+        engineDot.classList.toggle("ready", !!engineReady);
+        engineDot.classList.toggle("error", false);
+      }
+
+      const moveCount = $("homeMoveCount");
+      const savedCount = $("homeSavedCount");
+      const analysisState = $("homeAnalysisState");
+      if (moveCount) moveCount.textContent = String(moveTimeline.length);
+      if (savedCount) savedCount.textContent = String(readSavedGames().length);
+      if (analysisState) analysisState.textContent = reviewRows.length ? "Pronta" : "Pendente";
+
+      const current = $("homeCurrentGame");
+      if (!current) return;
+      if (moveTimeline.length) {
+        const white = appEscape(headerPlayer(gameHeaders.White, "Brancas"));
+        const black = appEscape(headerPlayer(gameHeaders.Black, "Pretas"));
+        current.innerHTML =
+          '<div class="home-current-board">♟</div>' +
+          '<div class="home-current-copy"><strong>' + white + ' × ' + black + '</strong>' +
+          '<small>' + moveTimeline.length + ' lances carregados · ' + (reviewRows.length ? 'Revisão disponível' : 'Pronta para analisar') + '</small></div>' +
+          '<button id="homeResumeBtn" class="home-current-open" type="button">Retomar</button>';
+      } else {
+        current.innerHTML =
+          '<div class="home-current-board">♟</div>' +
+          '<div class="home-current-copy"><strong>Nenhuma partida carregada</strong>' +
+          '<small>Importe um arquivo PGN para começar sua revisão.</small></div>';
+      }
+    }
+
+    function renderSavedGames() {
+      const list = $("gamesList");
+      if (!list) return;
+      const games = readSavedGames();
+      if (!games.length) {
+        list.innerHTML = '<div class="home-empty">Ainda não há partidas salvas. Importe um PGN na tela inicial para adicioná-lo à sua biblioteca.<br><br><button class="home-current-open" type="button" data-import-empty>＋ Importar primeira partida</button></div>';
+        return;
+      }
+      list.innerHTML = games.map(item => {
+        const white = appEscape(item.white || "Brancas");
+        const black = appEscape(item.black || "Pretas");
+        const date = item.date && !Number.isNaN(Date.parse(item.date))
+          ? new Date(item.date).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })
+          : "Data indisponível";
+        return '<button class="saved-game-card" type="button" data-saved-game="' + appEscape(item.id) + '">' +
+          '<span class="saved-game-board">♟</span><span class="saved-game-copy"><strong>' + white + ' × ' + black + '</strong>' +
+          '<small>' + appEscape(date) + ' · ' + Number(item.plies || 0) + ' lances</small></span><span class="saved-game-arrow">›</span></button>';
+      }).join("");
+    }
+
+    function navigateAppView(view) {
+      const allowed = ["home", "analysis", "games", "more"];
+      const target = allowed.includes(view) ? view : "home";
+      document.querySelectorAll(".app-view").forEach(element => {
+        element.classList.toggle("active", element.id === target + "View");
+      });
+      document.querySelectorAll(".app-nav-item").forEach(element => {
+        const active = element.dataset.appView === target;
+        element.classList.toggle("active", active);
+        if (active) element.setAttribute("aria-current", "page");
+        else element.removeAttribute("aria-current");
+      });
+      if (target === "games") renderSavedGames();
+      if (target === "home") renderDashboard();
+      if (target === "more") renderDashboard();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function openPgnImporter() {
+      navigateAppView("analysis");
+      const details = document.querySelector(".pgn-import");
+      if (details) {
+        details.open = true;
+        details.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      $("pgnInput").focus();
+    }
+
+    function openSavedGame(id) {
+      const item = readSavedGames().find(game => game.id === id);
+      if (!item) return;
+      $("pgnInput").value = item.pgn;
+      navigateAppView("analysis");
+      loadPgn();
+    }
+
+'''
+insert_at = html.index("    function connectControls() {");
+html = html[:insert_at] + app_functions + html[insert_at:];
+
+# Save each successfully imported PGN locally and refresh the current-game card.
+replace_once(
+    '''        setNotice("PGN carregado: " + moveTimeline.length + " lances. Jogadores: " +
+          headerPlayer(gameHeaders.White, "Brancas") + " × " + headerPlayer(gameHeaders.Black, "Pretas") + ".", "info");''',
+    '''        setNotice("PGN carregado: " + moveTimeline.length + " lances. Jogadores: " +
+          headerPlayer(gameHeaders.White, "Brancas") + " × " + headerPlayer(gameHeaders.Black, "Pretas") + ".", "info");
+        saveImportedGame(pgn);
+        renderDashboard();''',
+    "salvar PGN importado no histórico local",
+)
+
+# Bind navigation and home actions after the existing PGN and analysis controls.
+nav_marker = '''      const fileInput = $("pgnFileInput");
+      if (fileInput) {'''
+if html.count(nav_marker) != 1:
+    raise SystemExit("Não encontrei o bloco único de importação de arquivos em connectControls.")
+# Register the fixed navigation tabs near the beginning of connectControls.
+bind_marker = '''      const bind = (id, handler) => {
+        const element = $(id);
+        if (!element) {
+          console.warn("Controle não encontrado e ignorado:", id);
+          return;
+        }
+        element.addEventListener("click", handler);
+      };'''
+replace_once(
+    bind_marker,
+    bind_marker + r'''
+
+      document.querySelectorAll("[data-app-view]").forEach(tab => {
+        tab.addEventListener("click", () => navigateAppView(tab.dataset.appView));
+      });
+      bind("homeImportBtn", openPgnImporter);
+      bind("homeBoardBtn", () => {
+        navigateAppView("analysis");
+        $("board").scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      bind("homeAnalyzeBtn", () => {
+        if (!moveTimeline.length) { openPgnImporter(); return; }
+        navigateAppView("analysis");
+        if (!reviewRows.length) analyzeWholeGame();
+        else selectReviewMove(Math.max(1, selectedReviewPly || 1));
+      });
+      bind("homeGamesBtn", () => navigateAppView("games"));
+      bind("homeAllGamesBtn", () => navigateAppView("games"));
+      bind("homeTeacherBtn", () => {
+        navigateAppView("analysis");
+        $("coachTitle").scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      bind("clearSavedGamesBtn", () => {
+        if (!window.confirm("Apagar todas as partidas salvas neste aparelho?")) return;
+        try { localStorage.removeItem(SAVED_GAMES_KEY); } catch (_) {}
+        renderSavedGames();
+        renderDashboard();
+      });
+      bind("homeResumeBtn", () => navigateAppView("analysis"));
+
+      const gamesList = $("gamesList");
+      if (gamesList) gamesList.addEventListener("click", event => {
+        const saved = event.target.closest("[data-saved-game]");
+        if (saved) { openSavedGame(saved.dataset.savedGame); return; }
+        if (event.target.closest("[data-import-empty]")) openPgnImporter();
+      });
+''' ,
+    "navegação e atalhos da tela inicial",
+)
+
+# Ensure the app opens on the dashboard, while the original analysis desk remains one tap away.
+replace_once(
+    '''      bind("exportPgnBtn", copyPgn);
+
+      const fileInput = $("pgnFileInput");''',
+    '''      bind("exportPgnBtn", copyPgn);
+      renderDashboard();
+      navigateAppView("home");
+
+      const fileInput = $("pgnFileInput");''',
+    "inicializar a navegação mobile",
+)
+
+index.write_text(html, encoding="utf-8")
+print("XadrezLab v1.0: navegação mobile, início funcional e biblioteca local de PGNs adicionados.")
+
 index.write_text(html, encoding="utf-8")
 print("XadrezLab v0.9: identidade verde renovada e professor contextual com temas táticos, duas explicações e setas no tabuleiro.")
