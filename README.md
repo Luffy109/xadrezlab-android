@@ -1,8 +1,15 @@
-# XadrezLab — Android v0.9
+# XadrezLab — Android v1.0
 
 Aplicativo Android de xadrez com análise local do Stockfish, revisão guiada pelo Mestre Xeque e relatório pós-partida.
 
-## Novidades da versão 0.9
+## Novidades da versão 1.0
+
+- Navegação mobile com Início, Analisar, Partidas e Mais.
+- Tela inicial redesenhada com atalhos funcionais para importar PGNs, abrir o tabuleiro, revisar partidas e acessar o Mestre Xeque.
+- Biblioteca local das últimas 20 partidas importadas, com acesso rápido para reabrir cada PGN.
+- Visual mobile-first com cartões, hierarquia de ações e navegação inferior.
+
+## Destaques preservados da versão 0.9
 
 - Identidade visual renovada em carvão e verde de xadrez, com tabuleiro verde clássico, controles mais claros e contraste ajustado para celular.
 - O Mestre Xeque compara explicitamente a jogada realizada com a melhor alternativa encontrada pelo Stockfish.

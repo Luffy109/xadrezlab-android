@@ -15,7 +15,7 @@ gradle_file = Path(sys.argv[1]) / "app/build.gradle"
 if gradle_file.exists():
     gradle_text = gradle_file.read_text(encoding="utf-8")
     if "versionCode 3" in gradle_text:
-        gradle_text = gradle_text.replace("versionCode 3", "versionCode 9", 1)
+        gradle_text = gradle_text.replace("versionCode 3", "versionCode 10", 1)
     if "versionName '0.3.0'" in gradle_text:
-        gradle_text = gradle_text.replace("versionName '0.3.0'", "versionName '0.9.0'", 1)
+        gradle_text = gradle_text.replace("versionName '0.3.0'", "versionName '1.0.0'", 1)
     gradle_file.write_text(gradle_text, encoding="utf-8")

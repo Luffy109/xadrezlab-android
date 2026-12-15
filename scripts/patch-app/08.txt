@@ -20,7 +20,16 @@ new = '''        WebViewAssetLoader.AssetsPathHandler assetsHandler =
                 .build();'''
 if old not in java:
     raise SystemExit("Configuração WebViewAssetLoader não encontrada")
-java_path.write_text(java.replace(old, new, 1), encoding="utf-8")
+updated_java = java.replace(old, new, 1)
+if "setDomStorageEnabled(true)" not in updated_java:
+    import re
+    setting = re.search(r'(?m)^(\s*)([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*)\.setJavaScriptEnabled\(true\);', updated_java)
+    if not setting:
+        raise SystemExit("Não encontrei a configuração JavaScript do WebView para habilitar o armazenamento local.")
+    indent, receiver = setting.group(1), setting.group(2)
+    insertion = "\n" + indent + receiver + ".setDomStorageEnabled(true);"
+    updated_java = updated_java[:setting.end()] + insertion + updated_java[setting.end():]
+java_path.write_text(updated_java, encoding="utf-8")
 
 (web / "stockfish-worker.js").write_text('''/* Stockfish.js 19.0.1 Lite Single-Thread, empacotado no APK. */
 try {
