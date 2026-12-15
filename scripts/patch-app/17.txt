@@ -1,0 +1,23 @@
+# XadrezLab v1.4 — full-text, accent-insensitive search in the Academy.
+from pathlib import Path
+
+index = root / "app/src/main/assets/www/index.html"
+html = index.read_text(encoding="utf-8")
+
+def replace_once(old, new, label):
+    global html
+    count = html.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: esperado 1 trecho, encontrado {count}")
+    html = html.replace(old, new, 1)
+
+old_query = '      const query = String($("academySearch")?.value || "").trim().toLocaleLowerCase("pt-BR");'
+new_query = '      const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR");\n      const query = normalize($("academySearch")?.value || "").trim();'
+replace_once(old_query, new_query, "normalização da pesquisa da Academia")
+
+old_corpus = '        const corpus = [lesson.title, lesson.category, lesson.level, lesson.intro, ...(lesson.tags || [])].join(" ").toLocaleLowerCase("pt-BR");\n        return !query || corpus.includes(query);'
+new_corpus = '        const corpus = normalize([\n          lesson.title, lesson.category, lesson.level, lesson.intro,\n          lesson.line || "", lesson.tip || "",\n          ...(lesson.tags || []), ...(lesson.sections || []).flat(),\n          ...(lesson.exercise ? [lesson.exercise.prompt, lesson.exercise.success] : [])\n        ].join(" "));\n        return !query || corpus.includes(query);'
+replace_once(old_corpus, new_corpus, "pesquisa em todo o conteúdo das aulas")
+
+index.write_text(html, encoding="utf-8")
+print("XadrezLab v1.4: pesquisa textual completa e sem distinção de acentos na Academia.")

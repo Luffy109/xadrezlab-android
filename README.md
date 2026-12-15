@@ -1,6 +1,12 @@
-# XadrezLab — Android v1.3
+# XadrezLab — Android v1.4
 
 Aplicativo Android de xadrez com análise local do Stockfish, revisão guiada pelo Mestre Xeque e relatório pós-partida.
+
+## Novidades da versão 1.4
+
+- Pesquisa completa na Academia: a busca encontra termos em títulos, introduções, explicações, dicas, linhas de abertura, etiquetas e exercícios.
+- Busca sem distinção de acentos, facilitando pesquisas como "oposicao" ou "tatica".
+- Mantidas as 30 aulas, os filtros por categoria e nível, os exercícios interativos e o progresso salvo localmente.
 
 ## Novidades da versão 1.3
 
