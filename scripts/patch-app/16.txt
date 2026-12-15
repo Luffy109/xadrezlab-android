@@ -929,4 +929,4 @@ replace_once(
 )
 
 index.write_text(html, encoding="utf-8")
-print("XadrezLab v1.3: Academia com biblioteca pesquisável, 28 aulas originais, exercícios legais no tabuleiro, progresso local e trilha adaptativa baseada nas últimas 30 partidas revisadas.")
+print("XadrezLab v1.3: Academia com biblioteca pesquisável, 30 aulas originais, exercícios legais no tabuleiro, progresso local e trilha adaptativa baseada nas últimas 30 partidas revisadas.")
