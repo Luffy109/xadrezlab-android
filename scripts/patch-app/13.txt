@@ -1148,21 +1148,23 @@ app_functions = r'''    const SAVED_GAMES_KEY = "xadrezlab.savedGames.v1";
       loadPgn();
     }
 
-    replace_once(
-      '''      gameHeaders = game.header();
-      connectControls();
-      renderBoard();''',
-      '''      gameHeaders = game.header();
-      connectControls();
-      renderDashboard();
-      navigateAppView("home");
-      renderBoard();''',
-      "inicialização do painel e da navegação",
-    );
 
 '''
 insert_at = html.index("    function connectControls() {");
 html = html[:insert_at] + app_functions + html[insert_at:];
+
+replace_once(
+    '''      gameHeaders = game.header();
+      connectControls();
+      renderBoard();''',
+    '''      gameHeaders = game.header();
+      connectControls();
+      renderDashboard();
+      navigateAppView("home");
+      renderBoard();''',
+    "inicialização do painel e da navegação",
+)
+
 
 # Save each successfully imported PGN locally and refresh the current-game card.
 replace_once(
