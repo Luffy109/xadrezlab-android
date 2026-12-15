@@ -1,0 +1,932 @@
+# XadrezLab v1.3 — searchable chess academy, interactive exercises and locally stored study recommendations.
+from pathlib import Path
+
+index = root / "app/src/main/assets/www/index.html"
+html = index.read_text(encoding="utf-8")
+
+def replace_once(old, new, label):
+    global html
+    count = html.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: esperado 1 trecho, encontrado {count}")
+    html = html.replace(old, new, 1)
+
+academy_css = r"""
+    .academy-hero { padding:18px; margin:5px 0 14px; border:1px solid #566e47; border-radius:17px; background:radial-gradient(circle at 95% 5%,#b6df7730,transparent 12rem),linear-gradient(140deg,#31432e,#202a22); }
+    .academy-kicker { color:#c6e69b; font-size:9px; font-weight:950; letter-spacing:1.5px; }
+    .academy-hero h3 { margin:7px 0 5px; color:#f4f7ed; font-size:23px; line-height:1.1; letter-spacing:-.5px; }
+    .academy-hero p { margin:0; max-width:640px; color:#c4d1bc; font-size:11px; line-height:1.6; }
+    .academy-progress-card { margin:12px 0; padding:13px; border:1px solid #43513f; border-radius:13px; background:#222b23; }
+    .academy-progress-head { display:flex; align-items:center; justify-content:space-between; gap:9px; color:#e9f0e2; font-size:11px; font-weight:850; }
+    .academy-progress-head strong { color:#c9e99e; font-size:12px; font-variant-numeric:tabular-nums; }
+    .academy-progress-track { height:8px; overflow:hidden; margin-top:9px; border-radius:99px; background:#394338; }
+    .academy-progress-fill { width:0; height:100%; border-radius:inherit; background:linear-gradient(90deg,#7daf49,#c5e887); transition:width .2s; }
+    .academy-progress-note { margin-top:7px; color:#a7b49f; font-size:9px; line-height:1.45; }
+    .academy-recommendations { margin:12px 0 17px; padding:13px; border:1px solid #4c5b42; border-radius:13px; background:linear-gradient(145deg,#293529,#202820); }
+    .academy-recommendations h3 { margin:0; color:#eff4e8; font-size:13px; }
+    .academy-recommendations p { margin:5px 0 0; color:#aebba6; font-size:10px; line-height:1.5; }
+    .academy-recommend-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:10px; }
+    .academy-recommend { display:block; padding:10px; border:1px solid #53634a; border-radius:10px; background:#252f26; color:#edf3e6; text-align:left; }
+    .academy-recommend strong { display:block; font-size:10px; line-height:1.35; }
+    .academy-recommend small { display:block; margin-top:4px; color:#adbc9f; font-size:9px; line-height:1.4; }
+    .academy-tools { display:grid; grid-template-columns:minmax(0,1fr) minmax(125px,.45fr); gap:8px; margin:13px 0 9px; }
+    #academySearch,#academyCategory,#academySide { width:100%; min-width:0; box-sizing:border-box; padding:10px 11px; border:1px solid #4d6045; border-radius:9px; background:#19231b; color:#eff5e8; font:inherit; font-size:11px; }
+    #academySearch:focus,#academyCategory:focus,#academySide:focus { outline:2px solid #8fba60; outline-offset:1px; }
+    .academy-level-row { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
+    .academy-level-chip { padding:6px 9px; border:1px solid #465440; border-radius:99px; background:#222b23; color:#bdc9b6; font-size:9px; font-weight:850; }
+    .academy-level-chip.active { border-color:#8bae65; background:#35482e; color:#e0f3c8; }
+    .academy-list-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:15px 1px 9px; }
+    .academy-list-head strong { color:#edf2e8; font-size:13px; }
+    .academy-list-head span { color:#9eab98; font-size:9px; }
+    .academy-lesson-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+    .academy-lesson-card { position:relative; min-width:0; min-height:112px; padding:11px; border:1px solid #424e3e; border-radius:12px; background:linear-gradient(145deg,#2a342b,#222a23); color:#edf3e8; text-align:left; }
+    .academy-lesson-card:active { background:#354336; transform:translateY(1px); }
+    .academy-lesson-card.done { border-color:#6d8b55; background:linear-gradient(145deg,#2d3d2b,#243027); }
+    .academy-lesson-top { display:flex; justify-content:space-between; gap:6px; align-items:center; margin-bottom:8px; }
+    .academy-category-tag { color:#bddb98; font-size:8px; font-weight:950; letter-spacing:.65px; text-transform:uppercase; }
+    .academy-done-mark { color:#b9e98c; font-size:11px; font-weight:950; }
+    .academy-lesson-card strong { display:block; font-size:11px; line-height:1.35; }
+    .academy-lesson-card p { margin:5px 0 0; color:#aab7a2; font-size:9px; line-height:1.45; }
+    .academy-lesson-meta { display:flex; flex-wrap:wrap; gap:7px; margin-top:8px; color:#93a18b; font-size:8px; font-weight:800; }
+    .academy-detail { margin-top:14px; padding:14px; border:1px solid #586f49; border-radius:15px; background:linear-gradient(145deg,#2b382b,#1e271f); }
+    .academy-detail-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+    .academy-detail h3 { margin:5px 0 0; color:#f3f6ed; font-size:19px; line-height:1.2; }
+    .academy-detail-intro { margin:9px 0; color:#d2deca; font-size:11px; line-height:1.65; }
+    .academy-detail-section { margin-top:12px; padding-top:11px; border-top:1px solid #43543d; }
+    .academy-detail-section h4 { margin:0 0 5px; color:#e4efda; font-size:11px; }
+    .academy-detail-section p { margin:5px 0 0; color:#b9c8b0; font-size:10px; line-height:1.65; }
+    .academy-detail-section ul { margin:7px 0 0; padding-left:18px; color:#c4d1bc; font-size:10px; line-height:1.65; }
+    .academy-opening-line { margin-top:9px; padding:10px; border:1px solid #526448; border-radius:9px; background:#202b21; color:#dce9d1; font-size:10px; line-height:1.65; overflow-wrap:anywhere; }
+    .academy-exercise { margin-top:14px; padding:12px; border:1px solid #65794d; border-radius:12px; background:#202b21; }
+    .academy-exercise h4 { margin:0; color:#e8f2dc; font-size:12px; }
+    .academy-exercise p { margin:5px 0 9px; color:#b6c5ad; font-size:10px; line-height:1.5; }
+    .academy-board { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); width:min(100%,360px); aspect-ratio:1; margin:0 auto; overflow:hidden; border:4px solid #333e31; border-radius:7px; }
+    .academy-square { display:grid; place-items:center; position:relative; min-width:0; padding:0; border:0; border-radius:0; font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif; font-size:clamp(20px,6.3vw,39px); line-height:1; }
+    .academy-square.light { background:#eeeed2; }
+    .academy-square.dark { background:#779556; }
+    .academy-square.selected { box-shadow:inset 0 0 0 999px #f6dc5d9c; }
+    .academy-square.target::after { content:""; position:absolute; width:24%; height:24%; border-radius:50%; background:#263d25a8; pointer-events:none; }
+    .academy-square:focus-visible { outline:3px solid #f4ce53; outline-offset:-3px; z-index:1; }
+    .academy-exercise-status { min-height:32px; margin:9px 0 0; color:#c4d2b9; font-size:10px; line-height:1.5; }
+    .academy-exercise-status.success { color:#c7ee9a; }
+    .academy-exercise-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:8px; }
+    .academy-exercise-actions .btn { flex:1 1 auto; }
+    .academy-side-setting { display:grid; grid-template-columns:1fr minmax(115px,.45fr); gap:8px; align-items:center; margin:12px 0; padding:11px; border:1px solid #414e3e; border-radius:11px; background:#232c24; }
+    .academy-side-setting strong { display:block; color:#e6eddf; font-size:10px; }
+    .academy-side-setting small { display:block; margin-top:3px; color:#aab6a2; font-size:9px; line-height:1.45; }
+    .academy-empty { padding:15px; border:1px dashed #4b5a46; border-radius:11px; color:#aeb9a8; text-align:center; font-size:10px; line-height:1.5; }
+    .academy-source-note { margin-top:13px; padding:11px; border:1px solid #3e4b3b; border-radius:10px; color:#9eae98; background:#202720; font-size:9px; line-height:1.55; }
+    .academy-close { flex:0 0 auto; padding:7px 9px; border:1px solid #526347; border-radius:8px; background:#2b3828; color:#d8e8ca; font-size:9px; font-weight:850; }
+    @media(max-width:520px) {
+      .academy-hero { padding:15px; }
+      .academy-hero h3 { font-size:21px; }
+      .academy-lesson-grid { gap:7px; }
+      .academy-lesson-card { min-height:124px; padding:9px; }
+      .academy-tools { grid-template-columns:1fr; }
+      .academy-side-setting { grid-template-columns:1fr; }
+      .academy-recommend-grid { grid-template-columns:1fr; }
+      .academy-detail { padding:11px; }
+    }
+"""
+replace_once("</style>", academy_css + "\n  </style>", "estilos da Academia XadrezLab")
+
+academy_view = r'''    <section id="academyView" class="app-view" aria-label="Academia XadrezLab">
+      <div class="app-page-head">
+        <div class="eyebrow">APRENDER · PRATICAR · EVOLUIR</div>
+        <h2>Academia XadrezLab</h2>
+        <p>Aulas curtas, explicações próprias e exercícios interativos no tabuleiro.</p>
+      </div>
+      <section class="academy-hero">
+        <div class="academy-kicker">SUA TRILHA DE APRENDIZADO</div>
+        <h3>Conhecimento que vira decisão no tabuleiro.</h3>
+        <p>Estude fundamentos, aberturas, tática, estratégia e finais. Pesquise qualquer assunto e volte exatamente de onde parou.</p>
+      </section>
+      <section class="academy-progress-card" aria-label="Progresso das aulas">
+        <div class="academy-progress-head"><span>Seu progresso na biblioteca</span><strong id="academyProgressText">0 / 0</strong></div>
+        <div class="academy-progress-track"><div id="academyProgressFill" class="academy-progress-fill"></div></div>
+        <div id="academyProgressNote" class="academy-progress-note">Conclua aulas para registrar sua evolução neste aparelho.</div>
+      </section>
+      <section class="academy-recommendations">
+        <h3>Seu plano de estudo</h3>
+        <p id="academyRecommendationsText">Analise suas partidas e registre qual lado você jogou. O XadrezLab vai procurar padrões nas últimas 30 revisões salvas localmente.</p>
+        <div id="academyRecommendations" class="academy-recommend-grid">
+          <div class="academy-empty">Depois de analisar algumas partidas, as recomendações aparecem aqui.</div>
+        </div>
+      </section>
+      <div class="academy-side-setting">
+        <div><strong>Qual lado você costuma jogar nas partidas que vai analisar?</strong><small>Essa escolha ajuda a separar seus lances dos lances do adversário ao montar recomendações. Altere antes de analisar outra partida quando necessário.</small></div>
+        <select id="academySide" aria-label="Seu lado nas partidas"><option value="w">Brancas</option><option value="b">Pretas</option></select>
+      </div>
+      <div class="academy-tools">
+        <input id="academySearch" type="search" placeholder="Pesquisar aula, tema ou abertura…" aria-label="Pesquisar aulas"/>
+        <select id="academyCategory" aria-label="Filtrar categoria">
+          <option value="Todas">Todas as categorias</option>
+          <option value="Fundamentos">Fundamentos</option>
+          <option value="Aberturas">Aberturas</option>
+          <option value="Táticas">Táticas</option>
+          <option value="Estratégia">Estratégia</option>
+          <option value="Finais">Finais</option>
+        </select>
+      </div>
+      <div class="academy-level-row" id="academyLevelFilters" aria-label="Filtrar nível">
+        <button class="academy-level-chip active" type="button" data-academy-level="Todos">Todos os níveis</button>
+        <button class="academy-level-chip" type="button" data-academy-level="Iniciante">Iniciante</button>
+        <button class="academy-level-chip" type="button" data-academy-level="Intermediário">Intermediário</button>
+        <button class="academy-level-chip" type="button" data-academy-level="Avançado">Avançado</button>
+      </div>
+      <div class="academy-list-head"><strong>Biblioteca de aulas</strong><span id="academyResultCount">0 aulas</span></div>
+      <div id="academyLessonGrid" class="academy-lesson-grid"></div>
+      <section id="academyLessonDetail" class="academy-detail" style="display:none" aria-live="polite"></section>
+      <div class="academy-source-note">
+        <strong>Sobre o conteúdo e as fontes:</strong> os textos didáticos e exercícios desta versão foram escritos para o XadrezLab, sem copiar cursos de plataformas. Os nomes e linhas de aberturas usam dados de referência em domínio público (Lichess CC0). As regras oficiais são conferidas com as Leis do Xadrez da FIDE. O material poderá crescer em novas versões.
+      </div>
+    </section>
+'''
+replace_once(
+    '    <section id="moreView" class="app-view" aria-label="Mais">',
+    academy_view + '\n    <section id="moreView" class="app-view" aria-label="Mais">',
+    "adicionar página da Academia",
+)
+
+replace_once(
+    '<button class="app-nav-item" type="button" data-app-view="more"><span class="app-nav-icon">☰</span><span class="app-nav-label">Mais</span></button>',
+    '<button class="app-nav-item" type="button" data-app-view="academy"><span class="app-nav-icon">♟</span><span class="app-nav-label">Aprender</span></button>\n      <button class="app-nav-item" type="button" data-app-view="more"><span class="app-nav-icon">☰</span><span class="app-nav-label">Mais</span></button>',
+    "atalho da Academia na navegação",
+)
+replace_once(
+    'grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px;',
+    'grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px;',
+    "cinco itens na barra inferior",
+)
+replace_once(
+    'const allowed = ["home", "analysis", "games", "more"];',
+    'const allowed = ["home", "analysis", "games", "academy", "more"];',
+    "permitir navegação para a Academia",
+)
+replace_once(
+    '      if (target === "games") renderSavedGames();\n      if (target === "home") renderDashboard();',
+    '      if (target === "games") renderSavedGames();\n      if (target === "academy") renderAcademy();\n      if (target === "home") renderDashboard();',
+    "renderizar Academia ao abrir a aba",
+)
+
+academy_logic = r'''    const ACADEMY_PROGRESS_KEY = "xadrezlab.academy.progress.v1";
+    const ACADEMY_SIDE_KEY = "xadrezlab.academy.side.v1";
+    const ACADEMY_HISTORY_KEY = "xadrezlab.academy.analysisHistory.v1";
+    const ACADEMY_LAST_LESSON_KEY = "xadrezlab.academy.lastLesson.v1";
+    const ACADEMY_START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+    const academyLessons = [
+      {
+        id:"board-coordinates", category:"Fundamentos", level:"Iniciante", minutes:6,
+        title:"O tabuleiro e as coordenadas",
+        tags:["casas","notação","orientação"],
+        intro:"Aprenda a localizar qualquer casa e ler uma partida sem se perder.",
+        sections:[
+          ["Como o tabuleiro é organizado","O tabuleiro tem oito colunas, identificadas pelas letras a até h, e oito fileiras, numeradas de 1 até 8. Cada casa combina uma letra e um número, como e4 ou a7."],
+          ["Orientação correta","Ao posicionar o tabuleiro, a casa do canto inferior direito de cada jogador deve ser clara. As brancas começam na primeira fileira; as pretas, na oitava."],
+          ["Notação algébrica","As peças usam letras: R para rei, D para dama, T para torre, B para bispo e C para cavalo. O peão não recebe letra. Por exemplo, Cf3 significa cavalo para f3."]
+        ],
+        tip:"Antes de calcular uma sequência, confirme sempre a casa de origem e a casa de destino."
+      },
+      {
+        id:"piece-movement", category:"Fundamentos", level:"Iniciante", minutes:9,
+        title:"Como cada peça se movimenta",
+        tags:["movimento","capturas","regras"],
+        intro:"Domine os movimentos antes de tentar calcular combinações.",
+        sections:[
+          ["Peão","Avança uma casa; no primeiro movimento pode avançar duas, se o caminho estiver livre. Captura uma casa na diagonal para frente. Não anda para trás."],
+          ["Cavalo","Move em formato de L: duas casas numa direção e uma perpendicular. É a única peça que pode saltar sobre outras."],
+          ["Bispo, torre e dama","O bispo percorre diagonais; a torre percorre linhas e colunas; a dama combina os movimentos dos dois. Nenhuma delas pode saltar peças."],
+          ["Rei","Move uma casa em qualquer direção, desde que não termine numa casa atacada. O rei nunca pode permanecer em xeque."]
+        ],
+        tip:"Ao aprender um movimento, confira também como a peça captura. O peão é a exceção mais importante: move em linha reta e captura na diagonal.",
+        exercise:{fen:ACADEMY_START_FEN,solutions:["g1f3"],prompt:"Desenvolva o cavalo do lado do rei para uma casa central segura.",success:"Isso! O cavalo chega a f3, controla casas centrais e sai da casa inicial."}
+      },
+      {
+        id:"special-rules", category:"Fundamentos", level:"Iniciante", minutes:8,
+        title:"Roque, en passant e promoção",
+        tags:["roque","promoção","en passant"],
+        intro:"Três regras especiais que podem mudar o resultado de uma partida.",
+        sections:[
+          ["Roque","O rei anda duas casas em direção à torre, e a torre passa para a casa ao lado do rei. O roque só é permitido se rei e torre envolvidos ainda não se moveram, não houver peças entre eles, o rei não estiver em xeque e as casas atravessadas e de chegada não estiverem atacadas."],
+          ["En passant","Quando um peão adversário avança duas casas desde sua casa inicial e termina ao lado do seu peão, você pode capturá-lo como se tivesse avançado apenas uma casa. A captura precisa ser feita imediatamente no lance seguinte."],
+          ["Promoção","Quando um peão alcança a última fileira, deve ser promovido a dama, torre, bispo ou cavalo. A escolha não depende das peças já capturadas."]
+        ],
+        tip:"Não confunda roque com uma jogada de torre: é um lance do rei que movimenta duas peças ao mesmo tempo."
+      },
+      {
+        id:"piece-values", category:"Fundamentos", level:"Iniciante", minutes:7,
+        title:"Valor relativo das peças",
+        tags:["trocas","material","avaliação"],
+        intro:"Use valores aproximados para comparar trocas, sem tratar os números como uma lei.",
+        sections:[
+          ["Escala de referência","Uma escala comum atribui 1 ponto ao peão, 3 ao cavalo, 3 ao bispo, 5 à torre e 9 à dama. O rei não tem preço: sua segurança decide a partida."],
+          ["Valor depende da posição","Uma peça pode valer mais ou menos conforme sua atividade, segurança e coordenação. Um cavalo bem colocado pode ser superior a um bispo preso; uma torre ativa pode valer mais que uma torre bloqueada."],
+          ["Antes de trocar","Compare o material, mas também pense em estrutura de peões, segurança dos reis, atividade das peças e finais que podem surgir."]
+        ],
+        tip:"A pergunta não é apenas 'quantos pontos ganhei?', mas 'que posição terei depois da troca?'."
+      },
+      {
+        id:"opening-center", category:"Aberturas", level:"Iniciante", minutes:7,
+        title:"Controle o centro",
+        tags:["centro","e4","d4","princípios"],
+        intro:"As casas centrais ajudam suas peças a ganhar espaço e alcançar os dois lados do tabuleiro.",
+        sections:[
+          ["As casas centrais","O centro clássico é formado por d4, e4, d5 e e5. Ocupar ou pressionar essas casas ajuda a limitar o adversário e abre linhas para as peças."],
+          ["Peões centrais","Jogadas como e4 e d4 disputam espaço, abrem diagonais para bispos e criam pontos de apoio para cavalos. O melhor avanço depende da posição e da resposta do adversário."],
+          ["Não avance sem propósito","Um peão avançado pode virar alvo. Controle o centro com peças, mantenha a coordenação e evite criar fraquezas gratuitas."]
+        ],
+        tip:"Nos primeiros lances, pergunte: que casa central estou controlando e o que meu adversário está ameaçando?",
+        exercise:{fen:ACADEMY_START_FEN,solutions:["e2e4","d2d4"],prompt:"Faça um lance inicial que dispute imediatamente o centro.",success:"Boa! e4 e d4 são duas formas clássicas de disputar o centro. O plano seguinte é desenvolver peças e proteger o rei."}
+      },
+      {
+        id:"develop-pieces", category:"Aberturas", level:"Iniciante", minutes:8,
+        title:"Desenvolva as peças menores",
+        tags:["desenvolvimento","cavalos","bispos"],
+        intro:"Tire cavalos e bispos das casas iniciais para que participem da partida.",
+        sections:[
+          ["Desenvolvimento","Desenvolver é colocar as peças em casas úteis. Cavalos e bispos costumam sair antes de torres e dama, porque precisam de espaço para atuar."],
+          ["Casas ativas","Cavalos geralmente funcionam bem perto do centro. Bispos devem mirar diagonais abertas ou pontos importantes da posição."],
+          ["Evite perder tempos","Mover a mesma peça muitas vezes sem necessidade pode permitir que o adversário desenvolva enquanto você não melhora sua posição."]
+        ],
+        tip:"Desenvolva com uma ideia: cada peça deve controlar casas úteis, apoiar outra peça ou criar uma ameaça real.",
+        exercise:{fen:"r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",solutions:["f1c4","f1b5"],prompt:"Escolha uma casa ativa para desenvolver o bispo de f1.",success:"Certo! Bc4 e Bb5 são desenvolvimentos naturais nessa posição, com ideias diferentes de pressão."}
+      },
+      {
+        id:"king-safety", category:"Aberturas", level:"Iniciante", minutes:6,
+        title:"Segurança do rei e roque",
+        tags:["rei","roque","segurança"],
+        intro:"Um rei exposto pode transformar uma posição confortável num problema tático.",
+        sections:[
+          ["Por que rocar?","O roque normalmente leva o rei para uma região mais protegida e ativa uma das torres. Isso costuma ser importante antes que o centro abra."],
+          ["Não é automático","Às vezes o centro está fechado ou há uma razão concreta para adiar o roque. Confira ataques e ameaças antes de decidir."],
+          ["Peças defendendo o rei","Evite avançar peões à frente do rei sem necessidade e não abra linhas contra sua própria posição."]
+        ],
+        tip:"Segurança do rei é um princípio, não uma obrigação de rocar em todo jogo."
+      },
+      {
+        id:"italian-game", category:"Aberturas", level:"Iniciante", minutes:9,
+        title:"Abertura Italiana: desenvolvimento rápido",
+        tags:["Italiana","1.e4","2.Nf3","3.Bc4"],
+        intro:"Uma abertura clássica que desenvolve peças rapidamente e coloca pressão na região central.",
+        line:"1. e4 e5 2. Nf3 Nc6 3. Bc4",
+        sections:[
+          ["A ideia","As brancas ocupam o centro com e4, desenvolvem o cavalo para f3 e colocam o bispo em c4, mirando a região de f7."],
+          ["Planos típicos","As brancas podem preparar roque curto, c3 e d4 para ampliar o centro. As pretas devem desenvolver com precisão e contestar o espaço."],
+          ["O que evitar","Não tente atacar f7 com a dama e o bispo sem calcular a defesa. A abertura é um ponto de partida para planos, não uma sequência mágica."]
+        ],
+        tip:"Entenda o motivo de cada lance e observe como o adversário responde. Memorizar a sequência sem entender o plano é pouco útil."
+      },
+      {
+        id:"sicilian-defense", category:"Aberturas", level:"Intermediário", minutes:10,
+        title:"Defesa Siciliana: lutar por desequilíbrio",
+        tags:["Siciliana","1...c5","contra 1.e4"],
+        intro:"Uma resposta dinâmica a 1.e4 que cria uma estrutura assimétrica desde o começo.",
+        line:"1. e4 c5",
+        sections:[
+          ["Ideia básica","Em vez de responder e5, as pretas jogam c5 e disputam d4 de forma indireta. A estrutura de peões tende a ficar assimétrica."],
+          ["Planos das pretas","As pretas buscam atividade e contrajogo no centro ou na ala da dama. O plano específico depende da variante escolhida."],
+          ["Planos das brancas","As brancas frequentemente buscam espaço central e desenvolvimento harmonioso. Não existe uma única resposta que sirva para todas as variantes."]
+        ],
+        tip:"A Siciliana tem muitas famílias. Aprenda primeiro os planos da estrutura que você realmente joga."
+      },
+      {
+        id:"caro-kann", category:"Aberturas", level:"Intermediário", minutes:9,
+        title:"Defesa Caro-Kann: estrutura sólida",
+        tags:["Caro-Kann","1...c6","contra 1.e4"],
+        intro:"Uma defesa conhecida por apoiar o avanço ...d5 e buscar uma estrutura resistente.",
+        line:"1. e4 c6 2. d4 d5",
+        sections:[
+          ["A ideia","O lance ...c6 prepara ...d5 para contestar o peão central branco. Em várias linhas, as pretas procuram desenvolver o bispo de casas claras antes de fechar a estrutura."],
+          ["Planos","As pretas procuram desenvolvimento seguro e um momento adequado para contestar o centro. As brancas tentam usar seu espaço e atividade."],
+          ["Atenção","Uma estrutura sólida não significa jogar passivamente. É importante encontrar rupturas de peões e casas ativas para as peças."]
+        ],
+        tip:"Conheça a estrutura de peões e os planos típicos antes de decorar variantes longas."
+      },
+      {
+        id:"queens-gambit", category:"Aberturas", level:"Intermediário", minutes:9,
+        title:"Gambito da Dama recusado",
+        tags:["Gambito da Dama","1.d4","...e6"],
+        intro:"Uma forma clássica de defender o centro contra 1.d4 e c4.",
+        line:"1. d4 d5 2. c4 e6",
+        sections:[
+          ["O que acontece","As brancas oferecem o peão de c4 para pressionar d5. As pretas recusam a oferta e reforçam o centro com ...e6."],
+          ["Planos das pretas","Desenvolver o cavalo, desenvolver o bispo de casas escuras com cuidado e procurar ...c5 ou ...e5 conforme a posição."],
+          ["Planos das brancas","As brancas podem pressionar o centro, desenvolver naturalmente e procurar atividade para as peças."]
+        ],
+        tip:"A palavra gambito não significa que o peão precisa ser capturado. O importante é entender a luta pelo centro."
+      },
+      {
+        id:"london-system", category:"Aberturas", level:"Iniciante", minutes:8,
+        title:"Sistema Londres: estrutura de desenvolvimento",
+        tags:["Londres","1.d4","Bf4"],
+        intro:"Um sistema de desenvolvimento para as brancas com ideias recorrentes e planos claros.",
+        line:"1. d4 d5 2. Bf4 Nf6 3. e3",
+        sections:[
+          ["Estrutura básica","As brancas colocam o peão em d4, desenvolvem o bispo de c1 para f4 e apoiam o centro com e3."],
+          ["Planos","Cavalos costumam ir para f3 e d2; o bispo de f1 pode sair; o rei normalmente roqueia curto. Depois, as brancas escolhem entre e4, c4 ou planos na ala do rei."],
+          ["Flexibilidade","A estrutura não deve ser jogada no piloto automático. Adapte-se quando o adversário desafiar o centro ou atacar o bispo."]
+        ],
+        tip:"Uma abertura de sistema ainda exige cálculo e adaptação. Reconhecer posições típicas não substitui observar o último lance do adversário."
+      },
+      {
+        id:"checks-captures-threats", category:"Táticas", level:"Iniciante", minutes:7,
+        title:"Cheque, captura e ameaça",
+        tags:["candidatos","cálculo","segurança"],
+        intro:"Antes de escolher um lance, procure as respostas forçadas disponíveis para os dois lados.",
+        sections:[
+          ["A ordem de verificação","Observe primeiro os xeques, depois as capturas e as ameaças. Essa lista ajuda a encontrar lances que podem mudar a posição rapidamente."],
+          ["Não jogue automaticamente","Nem todo xeque é bom e nem toda captura compensa. Depois de encontrar candidatos, calcule a resposta mais forte do adversário."],
+          ["Cheque de segurança","Antes de soltar a peça, pergunte se ela fica atacada, se deixou outra peça sem defesa ou se permite um xeque tático."]
+        ],
+        tip:"Use a sequência: o que o adversário ameaça? Quais são meus xeques, capturas e ameaças? O que acontece depois da minha escolha?"
+      },
+      {
+        id:"knight-fork", category:"Táticas", level:"Iniciante", minutes:8,
+        title:"Garfo: atacar dois alvos",
+        tags:["garfo","cavalo","ataque duplo"],
+        intro:"Um garfo acontece quando uma peça ataca dois ou mais alvos ao mesmo tempo.",
+        sections:[
+          ["Como reconhecer","O cavalo é especialmente bom para garfos porque ataca casas diferentes e não pode ser bloqueado. Mas peões, dama, torre e bispo também podem criar ataques duplos."],
+          ["Escolha dos alvos","Um garfo é mais forte quando inclui rei, dama ou peças importantes. O adversário pode ser obrigado a responder ao xeque e deixar outro alvo vulnerável."],
+          ["Procure antes de mover","Veja quais casas sua peça pode alcançar e quais alvos ela atacaria depois de chegar."]
+        ],
+        tip:"Não basta atacar duas peças: confira se a peça que dá o garfo está protegida e se o adversário tem uma resposta intermediária.",
+        exercise:{fen:"r3k3/8/8/1N6/8/8/P7/K7 w - - 0 1",solutions:["b5c7"],prompt:"Encontre o salto de cavalo que dá xeque no rei e ataca a torre ao mesmo tempo.",success:"Perfeito! Nc7+ cria um garfo: o rei precisa responder ao xeque enquanto a torre de a8 fica atacada."}
+      },
+      {
+        id:"absolute-pin", category:"Táticas", level:"Intermediário", minutes:8,
+        title:"Cravada absoluta e relativa",
+        tags:["cravada","bispo","torre","dama"],
+        intro:"Uma peça cravada pode ter sua mobilidade limitada porque sair da linha expõe algo mais valioso.",
+        sections:[
+          ["Cravada absoluta","A peça está entre um atacante e o rei. Ela não pode sair da linha se isso deixar o próprio rei em xeque."],
+          ["Cravada relativa","A peça protege uma peça mais valiosa, como a dama. Ela ainda pode se mover legalmente, mas a troca pode ser desfavorável."],
+          ["Como explorar","Aumente a pressão sobre a peça cravada, ataque o alvo atrás dela e verifique se o adversário consegue eliminar o atacante."]
+        ],
+        tip:"Uma cravada não significa que a peça não pode se mover em qualquer circunstância. Diferencie a cravada absoluta da relativa."
+      },
+      {
+        id:"discovered-attack", category:"Táticas", level:"Intermediário", minutes:8,
+        title:"Ataque descoberto e xeque descoberto",
+        tags:["ataque descoberto","raio-x","linhas"],
+        intro:"Uma peça sai do caminho e revela o ataque de outra peça que estava atrás dela.",
+        sections:[
+          ["O mecanismo","Bispos, torres e damas podem atacar por linhas. Quando uma peça intermediária se move, a linha pode ficar aberta e revelar uma ameaça."],
+          ["Xeque descoberto","Quando a linha revelada ataca o rei, temos um xeque descoberto. A peça que se moveu também pode criar uma ameaça independente."],
+          ["Defesa","Ao enfrentar uma peça que sai de uma linha, confira o que ficou exposto atrás dela. O mesmo princípio ajuda a criar combinações."]
+        ],
+        tip:"Antes de mover uma peça que bloqueia sua torre, bispo ou dama, confira o que será revelado."
+      },
+      {
+        id:"back-rank", category:"Táticas", level:"Intermediário", minutes:7,
+        title:"Mate na última fileira",
+        tags:["mate","última fileira","fuga do rei"],
+        intro:"O rei pode ficar preso atrás dos próprios peões, permitindo um ataque decisivo na primeira ou oitava fileira.",
+        sections:[
+          ["O padrão","Quando o rei não tem casas de fuga por causa dos próprios peões, uma torre ou dama pode dar mate na última fileira."],
+          ["Como criar","Peças pesadas controlam a fileira; peças de apoio impedem a captura do atacante ou a fuga do rei."],
+          ["Como evitar","Crie uma casa de fuga quando for seguro, mantenha peças defendendo a última fileira e confira ameaças de mate antes de avançar peões."]
+        ],
+        tip:"A fraqueza da última fileira aparece quando o rei está sem espaço e as peças não conseguem defendê-lo."
+      },
+      {
+        id:"remove-defender", category:"Táticas", level:"Avançado", minutes:9,
+        title:"Eliminar o defensor",
+        tags:["combinação","defesa","tática"],
+        intro:"Uma peça importante pode estar sendo sustentada por um único defensor. Remover esse defensor pode decidir a posição.",
+        sections:[
+          ["Identifique a função","Veja quais peças defendem o alvo. Se apenas uma peça cumpre essa tarefa, ela pode estar sobrecarregada."],
+          ["Métodos","Captura, troca, desvio e ataque simultâneo podem retirar o defensor ou obrigá-lo a abandonar sua função."],
+          ["Calcule a resposta","O adversário pode recapturar, criar uma ameaça maior ou usar um recurso intermediário. Calcule antes de executar a combinação."]
+        ],
+        tip:"Uma peça pode defender mais de um alvo. Quando isso acontece, procure táticas que explorem essa sobrecarga."
+      },
+      {
+        id:"mate-queen-king", category:"Finais", level:"Iniciante", minutes:8,
+        title:"Mate com dama e rei",
+        tags:["mate básico","dama","rei"],
+        intro:"Aprenda a conduzir o rei adversário até a borda e finalizar com a ajuda do seu rei.",
+        sections:[
+          ["A técnica","Use a dama para limitar a área do rei adversário. A cada lance, reduza o espaço sem permitir que o rei escape."],
+          ["Aproximação do rei","Traga seu rei para perto e use a dama para manter o rei adversário confinado. O rei participa do mate e protege casas de fuga."],
+          ["Cuidado com afogamento","Não retire todas as casas do rei adversário quando ele não estiver em xeque. Isso pode produzir empate por afogamento."]
+        ],
+        tip:"Não aproxime a dama demais sem apoio. Use o rei para proteger a posição final e evite afogar o adversário.",
+        exercise:{fen:"7k/8/5KQ1/8/8/8/8/8 w - - 0 1",solutions:["g6g7"],prompt:"Encontre o lance de dama que dá xeque-mate imediatamente.",success:"Qg7 é mate! A dama dá xeque ao rei em h8, o rei branco protege g7 e as casas de fuga estão controladas."}
+      },
+      {
+        id:"mate-rook-king", category:"Finais", level:"Iniciante", minutes:9,
+        title:"Mate com torre e rei",
+        tags:["mate básico","torre","oposição"],
+        intro:"Uma técnica prática para empurrar o rei adversário até a borda com ajuda do próprio rei.",
+        sections:[
+          ["Cortar espaço","A torre cria uma barreira numa fileira ou coluna. O rei adversário perde espaço sem que a torre precise se aproximar demais."],
+          ["Aproximar o rei","Seu rei deve avançar para apoiar a torre e ocupar casas importantes. A coordenação das duas peças é o centro da técnica."],
+          ["Evitar empate","Não deixe o rei adversário sem lances legais fora de xeque. Confira se o lance final é realmente mate."]
+        ],
+        tip:"A torre corta o tabuleiro; o rei acompanha e reduz o espaço. Não tente fazer tudo apenas com a torre."
+      },
+      {
+        id:"king-pawn-endgame", category:"Finais", level:"Iniciante", minutes:9,
+        title:"Rei e peão contra rei",
+        tags:["peões","quadrado do peão","promoção"],
+        intro:"Finais de rei e peão ensinam conceitos que aparecem em muitos outros finais.",
+        sections:[
+          ["Rei ativo","No final, o rei deixa de ser apenas uma peça para proteger. Ele precisa caminhar até o centro e apoiar o avanço do peão."],
+          ["Quadrado do peão","Imagine um quadrado do peão até a casa de promoção. Se o rei adversário consegue entrar nesse quadrado no seu turno, pode alcançar o peão; se não, o peão pode promover."],
+          ["Casas-chave","Em muitas posições, o rei precisa ocupar determinadas casas para garantir que o peão avance. A posição dos reis e de quem joga primeiro muda o resultado."]
+        ],
+        tip:"Antes de avançar o peão, verifique se seu rei consegue apoiar a promoção e se o rei adversário consegue entrar no quadrado."
+      },
+      {
+        id:"opposition", category:"Finais", level:"Intermediário", minutes:9,
+        title:"Oposição entre os reis",
+        tags:["oposição","rei","zugzwang"],
+        intro:"A oposição é uma disputa de casas: quem consegue obrigar o outro rei a ceder caminho pode abrir passagem para o peão.",
+        sections:[
+          ["Oposição direta","Os reis ficam frente a frente na mesma coluna ou fileira, separados por uma casa. Quem não precisa jogar mantém a oposição; o adversário precisa ceder."],
+          ["Oposição distante","A ideia continua valendo mesmo quando há mais casas entre os reis. O número de casas e a vez de jogar importam."],
+          ["Zugzwang","Às vezes qualquer lance disponível piora a posição. A oposição pode colocar o adversário nessa situação."]
+        ],
+        tip:"Conte a distância entre os reis e confirme quem joga. A oposição não é uma regra automática de vitória; ela depende da posição dos peões."
+      },
+      {
+        id:"passed-pawn", category:"Finais", level:"Intermediário", minutes:8,
+        title:"Peão passado e corrida de promoção",
+        tags:["peão passado","promoção","bloqueio"],
+        intro:"Um peão passado não tem peões adversários em sua coluna nem nas colunas adjacentes capazes de pará-lo.",
+        sections:[
+          ["Por que é perigoso","Um peão passado pode obrigar o rei adversário a abandonar outras tarefas para bloqueá-lo."],
+          ["Apoio do rei","O rei deve acompanhar o peão e controlar as casas à frente. Um peão passado distante pode distrair o rei adversário."],
+          ["Corridas","Quando os dois lados têm peões passados, calcule a ordem dos avanços e a possibilidade de promoção com xeque."]
+        ],
+        tip:"Um peão passado pode ser uma força decisiva, mas precisa de apoio e cálculo preciso."
+      },
+      {
+        id:"lucena", category:"Finais", level:"Avançado", minutes:10,
+        title:"Posição de Lucena: construir a ponte",
+        tags:["Lucena","torre","ponte"],
+        intro:"Uma técnica clássica para vencer um final de torre e peão contra torre em uma posição específica.",
+        sections:[
+          ["Quando aparece","O lado que está tentando vencer tem rei e peão na sétima fileira, com o próprio rei à frente do peão, enquanto o rei adversário está cortado."],
+          ["A ponte","A torre é posicionada para bloquear os xeques laterais. O rei avança para fora da proteção do peão e a torre intercepta o xeque, formando uma ponte."],
+          ["Não generalize","A posição exata das peças e a coluna do peão alteram a técnica. A ideia é aprender o padrão, não repetir lances sem conferir."]
+        ],
+        tip:"Lembre-se da imagem: cortar o rei, avançar o rei e proteger a promoção construindo uma ponte contra os xeques."
+      },
+      {
+        id:"philidor", category:"Finais", level:"Avançado", minutes:10,
+        title:"Defesa Philidor: salvar o empate",
+        tags:["Philidor","defesa","torre"],
+        intro:"Um método importante para defender finais de torre e peão contra torre quando o adversário tem um peão.",
+        sections:[
+          ["Objetivo","A defesa tenta impedir que o rei adversário consiga apoio suficiente para avançar o peão até a sétima fileira."],
+          ["Atividade da torre","A torre defensora controla uma fileira de bloqueio e impede que o rei atacante se aproxime. Quando o peão avança, a torre pode buscar xeques pela retaguarda."],
+          ["Condição da posição","A defesa Philidor depende da posição dos reis e do peão. Há exceções e detalhes importantes, principalmente com peões das colunas a e h."]
+        ],
+        tip:"Não memorize apenas a casa da torre: acompanhe o avanço do peão e mantenha o rei atacante afastado."
+      },
+      {
+        id:"active-rook", category:"Finais", level:"Intermediário", minutes:8,
+        title:"Atividade da torre no final",
+        tags:["torres","coluna aberta","peões passados"],
+        intro:"Em muitos finais, a torre ativa vale mais do que proteger um peão sem perspectiva.",
+        sections:[
+          ["Atrás dos peões","Uma torre costuma funcionar bem atrás de peões passados, próprios ou adversários. Dessa posição, ela pode apoiar o avanço ou atacar a base do peão."],
+          ["Cortar o rei","Uma torre pode limitar o rei adversário ao controlar uma fileira ou coluna. Isso pode facilitar o avanço do rei e do peão."],
+          ["Atividade primeiro","Uma torre que dá xeques, cria ameaças e invade a posição pode ser mais útil que uma torre passiva defendendo um peão."]
+        ],
+        tip:"Procure atividade, alvos e linhas abertas. A defesa passiva pode deixar o adversário melhorar sua posição sem pressão."
+      },
+      {
+        id:"weak-squares", category:"Estratégia", level:"Intermediário", minutes:8,
+        title:"Casas fracas e postos avançados",
+        tags:["casas fracas","cavalo","estrutura"],
+        intro:"Uma casa que não pode ser controlada por peões adversários pode virar uma base estável para suas peças.",
+        sections:[
+          ["Casa fraca","Uma casa pode ser fraca quando o adversário não consegue expulsar sua peça com um peão sem criar outra fraqueza."],
+          ["Posto avançado","Um cavalo bem colocado numa casa central e protegido por peão pode ser muito difícil de retirar."],
+          ["Como explorar","Troque as peças que controlam a casa, ocupe-a com uma peça e evite permitir que o adversário a desafie com facilidade."]
+        ],
+        tip:"Uma casa não é fraca só porque está vazia. Avalie quem pode controlá-la e se uma peça consegue ocupá-la."
+      },
+      {
+        id:"pawn-structure", category:"Estratégia", level:"Intermediário", minutes:9,
+        title:"Peões dobrados, isolados e atrasados",
+        tags:["estrutura de peões","peão isolado","peões dobrados"],
+        intro:"A estrutura de peões define casas fortes, fraquezas e planos de longo prazo.",
+        sections:[
+          ["Peões dobrados","Dois peões da mesma cor na mesma coluna. Podem ser alvos, mas às vezes controlam casas importantes e abrem uma coluna para uma torre."],
+          ["Peão isolado","Não há peões amigos nas colunas vizinhas para apoiá-lo. Pode ser vulnerável no final, mas também pode abrir linhas e oferecer atividade."],
+          ["Peão atrasado","Fica para trás e pode não conseguir avançar com segurança. O adversário pode pressioná-lo numa coluna semiaberta."]
+        ],
+        tip:"Não marque uma estrutura como ruim sem olhar para as peças. Atividade e casas de apoio podem compensar fraquezas."
+      },
+      {
+        id:"good-bad-bishop", category:"Estratégia", level:"Intermediário", minutes:8,
+        title:"Bispo bom e bispo mau",
+        tags:["bispos","peões","diagonais"],
+        intro:"A atividade de um bispo depende da estrutura de peões e das diagonais disponíveis.",
+        sections:[
+          ["Bispo bom","Costuma ter diagonais abertas e seus próprios peões não bloqueiam suas casas de atuação."],
+          ["Bispo mau","Pode ficar limitado por peões da própria cor em casas da mesma cor do bispo."],
+          ["Plano","Abra linhas para o bispo, avance peões para liberar diagonais ou troque a peça quando ela estiver muito limitada."]
+        ],
+        tip:"O rótulo bom ou mau é relativo: um bispo aparentemente ruim pode defender pontos importantes ou ficar forte após uma ruptura."
+      },
+      {
+        id:"prophylaxis", category:"Estratégia", level:"Avançado", minutes:9,
+        title:"Profilaxia: enxergue o plano do adversário",
+        tags:["profilaxia","planejamento","prevenção"],
+        intro:"Uma boa jogada nem sempre cria uma ameaça imediata. Às vezes ela impede o melhor plano do oponente.",
+        sections:[
+          ["Pergunta-chave","Antes de elaborar seu próprio plano, pergunte o que o adversário gostaria de fazer se tivesse um lance livre."],
+          ["Prevenção","Uma jogada profilática dificulta uma ruptura de peão, uma casa de entrada ou a atividade de uma peça adversária."],
+          ["Equilíbrio","Não jogue passivamente só para impedir ideias. Compare a ameaça do adversário com as melhorias que você pode fazer."]
+        ],
+        tip:"Pense em dois planos: o que eu quero fazer e o que meu adversário quer fazer."
+      }
+    ];
+
+    let academyLevelFilter = "Todos";
+    let academyCurrentLessonId = "";
+    let academyExerciseGame = null;
+    let academyExerciseSelected = "";
+    let academyExerciseSolved = false;
+    let academyExerciseStatus = "";
+
+    function academyReadJson(key, fallback) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || "null");
+        return value === null ? fallback : value;
+      } catch (_) { return fallback; }
+    }
+
+    function academyWriteJson(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); }
+      catch (error) { console.warn("Não foi possível salvar o progresso da Academia:", error); }
+    }
+
+    function academyCompletedIds() {
+      const value = academyReadJson(ACADEMY_PROGRESS_KEY, []);
+      return Array.isArray(value) ? value.filter(id => academyLessons.some(lesson => lesson.id === id)) : [];
+    }
+
+    function academyAnalysisHistory() {
+      const value = academyReadJson(ACADEMY_HISTORY_KEY, []);
+      return Array.isArray(value) ? value.slice(-30) : [];
+    }
+
+    function academySelectedSide() {
+      try { return localStorage.getItem(ACADEMY_SIDE_KEY) === "b" ? "b" : "w"; }
+      catch (_) { return "w"; }
+    }
+
+    function academyFormatSide(side) {
+      return side === "b" ? "Pretas" : "Brancas";
+    }
+
+    function academyFindLesson(id) {
+      return academyLessons.find(lesson => lesson.id === id) || null;
+    }
+
+    function academyLessonCard(lesson, completed) {
+      return '<button class="academy-lesson-card' + (completed ? ' done' : '') + '" type="button" data-academy-lesson="' + appEscape(lesson.id) + '">' +
+        '<div class="academy-lesson-top"><span class="academy-category-tag">' + appEscape(lesson.category) + '</span><span class="academy-done-mark">' + (completed ? '✓' : '') + '</span></div>' +
+        '<strong>' + appEscape(lesson.title) + '</strong><p>' + appEscape(lesson.intro) + '</p>' +
+        '<div class="academy-lesson-meta"><span>' + appEscape(lesson.level) + '</span><span>' + lesson.minutes + ' min</span><span>' + (lesson.exercise ? 'Exercício' : 'Leitura') + '</span></div>' +
+        '</button>';
+    }
+
+    function academyRenderLessonGrid() {
+      const grid = $("academyLessonGrid");
+      if (!grid) return;
+      const query = String($("academySearch")?.value || "").trim().toLocaleLowerCase("pt-BR");
+      const category = $("academyCategory")?.value || "Todas";
+      const completed = new Set(academyCompletedIds());
+      const matches = academyLessons.filter(lesson => {
+        if (category !== "Todas" && lesson.category !== category) return false;
+        if (academyLevelFilter !== "Todos" && lesson.level !== academyLevelFilter) return false;
+        const corpus = [lesson.title, lesson.category, lesson.level, lesson.intro, ...(lesson.tags || [])].join(" ").toLocaleLowerCase("pt-BR");
+        return !query || corpus.includes(query);
+      });
+      $("academyResultCount").textContent = matches.length + (matches.length === 1 ? " aula" : " aulas");
+      grid.innerHTML = matches.length
+        ? matches.map(lesson => academyLessonCard(lesson, completed.has(lesson.id))).join("")
+        : '<div class="academy-empty" style="grid-column:1/-1">Nenhuma aula encontrada. Tente outra palavra ou categoria.</div>';
+    }
+
+    function academyRenderProgress() {
+      const completed = academyCompletedIds();
+      const total = academyLessons.length;
+      const percent = Math.round(completed.length / total * 100);
+      $("academyProgressText").textContent = completed.length + " / " + total + " aulas";
+      $("academyProgressFill").style.width = percent + "%";
+      $("academyProgressNote").textContent = percent === 100
+        ? "Biblioteca concluída. Revise as aulas e pratique novamente."
+        : percent + "% concluído · seu progresso fica salvo neste aparelho.";
+    }
+
+    function academyRenderRecommendations() {
+      const history = academyAnalysisHistory();
+      const container = $("academyRecommendations");
+      const note = $("academyRecommendationsText");
+      if (!container || !note) return;
+      const counts = { opening:0, tactics:0, endgame:0, strategy:0 };
+      const themes = {};
+      let reviewedGames = 0;
+      history.forEach(game => {
+        reviewedGames++;
+        Object.keys(counts).forEach(key => counts[key] += Number(game.counts?.[key] || 0));
+        Object.entries(game.themes || {}).forEach(([key, value]) => themes[key] = (themes[key] || 0) + Number(value || 0));
+      });
+      const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]).filter(item => item[1] > 0);
+      if (!reviewedGames || !sorted.length) {
+        note.textContent = "Analise partidas com o Stockfish para criar um histórico de pontos de atenção. Os registros ficam apenas no seu aparelho.";
+        container.innerHTML = '<div class="academy-empty" style="grid-column:1/-1">Ainda não há padrões suficientes. Faça a revisão de algumas partidas para montar uma trilha com base nos seus lances.</div>';
+        return;
+      }
+      const lessonMap = {
+        opening:["opening-center","develop-pieces"],
+        tactics:["knight-fork","absolute-pin","discovered-attack"],
+        endgame:["opposition","king-pawn-endgame","active-rook"],
+        strategy:["weak-squares","pawn-structure","prophylaxis"]
+      };
+      const topCategories = sorted.slice(0,2);
+      const recommendations = [];
+      topCategories.forEach(([key,count]) => {
+        const ids = lessonMap[key] || [];
+        ids.forEach((id,index) => {
+          const lesson = academyFindLesson(id);
+          if (lesson && recommendations.length < 4) recommendations.push({ lesson, count, category:key, index });
+        });
+      });
+      note.textContent = reviewedGames + " partidas analisadas · lado observado: " + academyFormatSide(academySelectedSide()) + " · recomendações calculadas a partir dos lances marcados como erro ou chance perdida.";
+      container.innerHTML = recommendations.map(item =>
+        '<button type="button" class="academy-recommend" data-academy-lesson="' + appEscape(item.lesson.id) + '"><strong>' + appEscape(item.lesson.title) + '</strong><small>' + item.count + ' lance(s) de atenção em ' + (item.category === "opening" ? "aberturas" : item.category === "tactics" ? "tática" : item.category === "endgame" ? "finais" : "estratégia") + '</small></button>'
+      ).join("");
+    }
+
+    function academyRenderExerciseBoard() {
+      const boardEl = $("academyExerciseBoard");
+      if (!boardEl || !academyExerciseGame) return;
+      const board = academyExerciseGame.board();
+      const destinations = academyExerciseSelected
+        ? academyExerciseGame.moves({ square:academyExerciseSelected, verbose:true }).map(move => move.to)
+        : [];
+      const glyphs = {
+        w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},
+        b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}
+      };
+      let output = "";
+      for (let row=0; row<8; row++) {
+        for (let col=0; col<8; col++) {
+          const square = "abcdefgh"[col] + String(8-row);
+          const piece = board[row][col];
+          const classes = ["academy-square", (row+col)%2===0 ? "light" : "dark"];
+          if (academyExerciseSelected === square) classes.push("selected");
+          if (destinations.includes(square)) classes.push("target");
+          output += '<button type="button" class="' + classes.join(" ") + '" data-academy-square="' + square + '" aria-label="' + square + (piece ? " " + (piece.color === "w" ? "branca" : "preta") + " " + piece.type : "") + '">' +
+            (piece ? glyphs[piece.color][piece.type] : "") + '</button>';
+        }
+      }
+      boardEl.innerHTML = output;
+    }
+
+    function academyRenderLessonDetail() {
+      const panel = $("academyLessonDetail");
+      const lesson = academyFindLesson(academyCurrentLessonId);
+      if (!panel || !lesson) { if(panel) panel.style.display="none"; return; }
+      panel.style.display = "block";
+      const complete = academyCompletedIds().includes(lesson.id);
+      let content = '<div class="academy-detail-head"><div><div class="academy-category-tag">' + appEscape(lesson.category) + ' · ' + appEscape(lesson.level) + '</div><h3>' + appEscape(lesson.title) + '</h3></div><button type="button" class="academy-close" id="academyCloseLesson">Fechar ×</button></div>';
+      content += '<p class="academy-detail-intro">' + appEscape(lesson.intro) + '</p>';
+      (lesson.sections || []).forEach(section => {
+        content += '<div class="academy-detail-section"><h4>' + appEscape(section[0]) + '</h4><p>' + appEscape(section[1]) + '</p></div>';
+      });
+      if (lesson.line) content += '<div class="academy-opening-line"><strong>Linha de referência:</strong><br>' + appEscape(lesson.line) + '</div>';
+      if (lesson.tip) content += '<div class="academy-detail-section"><h4>Conselho do Mestre Xeque</h4><p>' + appEscape(lesson.tip) + '</p></div>';
+      if (lesson.exercise) {
+        content += '<section class="academy-exercise"><h4>Hora de praticar</h4><p>' + appEscape(lesson.exercise.prompt) + '</p><div id="academyExerciseBoard" class="academy-board" aria-label="Tabuleiro do exercício"></div><div id="academyExerciseStatus" class="academy-exercise-status" role="status" aria-live="polite">' + appEscape(academyExerciseStatus || "Toque numa peça sua e depois na casa de destino.") + '</div><div class="academy-exercise-actions"><button type="button" class="btn ghost" id="academyResetExercise">Reiniciar exercício</button></div></section>';
+      }
+      content += '<div class="academy-exercise-actions"><button type="button" class="btn' + (complete ? ' ghost' : ' primary') + '" id="academyCompleteLesson"' + (lesson.exercise && !academyExerciseSolved && !complete ? ' disabled' : '') + '>' + (complete ? 'Aula concluída ✓' : 'Concluir aula') + '</button><button type="button" class="btn ghost" id="academyNextLesson">Próxima aula →</button></div>';
+      if (lesson.exercise && !academyExerciseSolved && !complete) content += '<div class="academy-progress-note">Resolva o exercício do tabuleiro para registrar esta aula como concluída.</div>';
+      panel.innerHTML = content;
+      if (lesson.exercise) academyRenderExerciseBoard();
+      $("academyCompleteLesson").addEventListener("click", academyCompleteCurrentLesson);
+      $("academyNextLesson").addEventListener("click", academyOpenNextLesson);
+      $("academyCloseLesson").addEventListener("click", () => { panel.style.display="none"; academyCurrentLessonId=""; });
+      if (lesson.exercise) {
+        $("academyResetExercise").addEventListener("click", academyResetCurrentExercise);
+      }
+      panel.scrollIntoView({behavior:"smooth",block:"start"});
+    }
+
+    function academyOpenLesson(id) {
+      const lesson = academyFindLesson(id);
+      if (!lesson) return;
+      academyCurrentLessonId = id;
+      try { localStorage.setItem(ACADEMY_LAST_LESSON_KEY,id); } catch (_) {}
+      academyExerciseGame = lesson.exercise ? new Chess(lesson.exercise.fen) : null;
+      academyExerciseSelected = "";
+      academyExerciseSolved = false;
+      academyExerciseStatus = lesson.exercise ? "Toque numa peça sua e depois na casa de destino." : "";
+      academyRenderLessonDetail();
+    }
+
+    function academyCompleteCurrentLesson() {
+      const lesson = academyFindLesson(academyCurrentLessonId);
+      if (!lesson) return;
+      if (lesson.exercise && !academyExerciseSolved && !academyCompletedIds().includes(lesson.id)) {
+        academyExerciseStatus = "Conclua o exercício antes de marcar esta aula.";
+        academyRenderLessonDetail();
+        return;
+      }
+      const ids = academyCompletedIds();
+      if (!ids.includes(lesson.id)) ids.push(lesson.id);
+      academyWriteJson(ACADEMY_PROGRESS_KEY,ids);
+      academyRenderProgress();
+      academyRenderLessonGrid();
+      academyRenderLessonDetail();
+      const status = $("academyExerciseStatus");
+      if (status) { status.textContent = "Aula concluída! Seu progresso foi salvo neste aparelho."; status.className = "academy-exercise-status success"; }
+    }
+
+    function academyOpenNextLesson() {
+      const index = academyLessons.findIndex(lesson => lesson.id === academyCurrentLessonId);
+      const next = academyLessons[(index + 1) % academyLessons.length];
+      if (next) academyOpenLesson(next.id);
+    }
+
+    function academyResetCurrentExercise() {
+      const lesson = academyFindLesson(academyCurrentLessonId);
+      if (!lesson || !lesson.exercise) return;
+      academyExerciseGame = new Chess(lesson.exercise.fen);
+      academyExerciseSelected = "";
+      academyExerciseSolved = false;
+      academyExerciseStatus = "Tabuleiro reiniciado. Tente novamente.";
+      academyRenderLessonDetail();
+    }
+
+    function academyHandleExerciseSquare(square) {
+      const lesson = academyFindLesson(academyCurrentLessonId);
+      if (!lesson || !lesson.exercise || !academyExerciseGame || academyExerciseSolved) return;
+      const piece = academyExerciseGame.get(square);
+      if (!academyExerciseSelected) {
+        if (!piece || piece.color !== academyExerciseGame.turn()) {
+          academyExerciseStatus = "Escolha uma peça do lado que joga.";
+        } else {
+          const moves = academyExerciseGame.moves({square,verbose:true});
+          if (!moves.length) academyExerciseStatus = "Essa peça não tem lance legal nesta posição.";
+          else {
+            academyExerciseSelected = square;
+            academyExerciseStatus = "Agora escolha uma casa destacada para mover a peça.";
+          }
+        }
+      } else if (academyExerciseSelected === square) {
+        academyExerciseSelected = "";
+        academyExerciseStatus = "Seleção cancelada.";
+      } else {
+        const temp = new Chess(academyExerciseGame.fen());
+        let move = null;
+        try { move = temp.move({from:academyExerciseSelected,to:square,promotion:"q"}); } catch (_) {}
+        if (!move) {
+          if (piece && piece.color === academyExerciseGame.turn()) {
+            academyExerciseSelected = square;
+            academyExerciseStatus = "Peça selecionada. Escolha um dos destinos legais.";
+          } else {
+            academyExerciseSelected = "";
+            academyExerciseStatus = "Esse movimento não é legal. Tente outra jogada.";
+          }
+        } else {
+          const uci = move.from + move.to + (move.promotion || "");
+          if (!lesson.exercise.solutions.includes(uci)) {
+            academyExerciseSelected = "";
+            academyExerciseStatus = "O movimento é legal, mas não resolve o desafio. Pense na ideia da aula e tente outra opção.";
+          } else {
+            academyExerciseGame = temp;
+            academyExerciseSolved = true;
+            academyExerciseSelected = "";
+            academyExerciseStatus = lesson.exercise.success;
+          }
+        }
+      }
+      academyRenderExerciseBoard();
+      const status = $("academyExerciseStatus");
+      if (status) {
+        status.textContent = academyExerciseStatus;
+        status.className = "academy-exercise-status" + (academyExerciseSolved ? " success" : "");
+      }
+      const complete = $("academyCompleteLesson");
+      if (complete && academyExerciseSolved) complete.disabled = false;
+    }
+
+    function renderAcademy() {
+      const side = $("academySide");
+      if (side) side.value = academySelectedSide();
+      academyRenderProgress();
+      academyRenderRecommendations();
+      academyRenderLessonGrid();
+      if (academyCurrentLessonId) academyRenderLessonDetail();
+      else {
+        const last = (() => { try { return localStorage.getItem(ACADEMY_LAST_LESSON_KEY) || ""; } catch (_) { return ""; } })();
+        const lesson = academyFindLesson(last);
+        if (lesson && !academyCompletedIds().includes(lesson.id)) {
+          const note = $("academyProgressNote");
+          if (note) note.textContent += " · Aula anterior: " + lesson.title + ".";
+        }
+      }
+    }
+
+    function connectAcademyControls() {
+      const search = $("academySearch");
+      if (search) search.addEventListener("input",academyRenderLessonGrid);
+      const category = $("academyCategory");
+      if (category) category.addEventListener("change",academyRenderLessonGrid);
+      const levelFilters = $("academyLevelFilters");
+      if (levelFilters) levelFilters.addEventListener("click",event => {
+        const button = event.target.closest("[data-academy-level]");
+        if (!button) return;
+        academyLevelFilter = button.dataset.academyLevel;
+        levelFilters.querySelectorAll("[data-academy-level]").forEach(item => item.classList.toggle("active",item === button));
+        academyRenderLessonGrid();
+      });
+      const grid = $("academyLessonGrid");
+      if (grid) grid.addEventListener("click",event => {
+        const card = event.target.closest("[data-academy-lesson]");
+        if (card) academyOpenLesson(card.dataset.academyLesson);
+      });
+      const recommendations = $("academyRecommendations");
+      if (recommendations) recommendations.addEventListener("click",event => {
+        const card = event.target.closest("[data-academy-lesson]");
+        if (card) academyOpenLesson(card.dataset.academyLesson);
+      });
+      const board = $("academyLessonDetail");
+      if (board) board.addEventListener("click",event => {
+        const square = event.target.closest("[data-academy-square]");
+        if (square) academyHandleExerciseSquare(square.dataset.academySquare);
+      });
+      const side = $("academySide");
+      if (side) side.addEventListener("change",() => {
+        try { localStorage.setItem(ACADEMY_SIDE_KEY,side.value === "b" ? "b" : "w"); } catch (_) {}
+        academyRenderRecommendations();
+      });
+    }
+
+    function saveAcademyAnalysisSnapshot(data) {
+      if (!data || !Array.isArray(data.rows) || !data.rows.length) return;
+      const chosenSide = academySelectedSide();
+      const ownRows = data.rows.filter(row => row.color === chosenSide);
+      if (!ownRows.length) return;
+      const counts = {opening:0,tactics:0,endgame:0,strategy:0};
+      const themes = {};
+      const errors = ownRows.filter(row => row.loss >= 65 || row.classification?.key === "missed");
+      errors.forEach(row => {
+        const lesson = buildCoachLesson(row);
+        const theme = lesson.theme || "DECISÃO POSICIONAL";
+        themes[theme] = (themes[theme] || 0) + 1;
+        const position = new Chess(row.before);
+        const materialPieces = position.board().flat().filter(piece => piece && piece.type !== "p" && piece.type !== "k").length;
+        if (row.number <= 10) counts.opening++;
+        else if (row.number >= 20 && materialPieces <= 6) counts.endgame++;
+        else if (/GARFO|CRAVADA|ATAQUE|CAPTURA|MATE|XEQUE|PEÇA/.test(theme)) counts.tactics++;
+        else counts.strategy++;
+      });
+      const signature = String(data.startedAt || Date.now()) + "-" + data.rows.length + "-" + chosenSide;
+      const history = academyAnalysisHistory().filter(item => item.signature !== signature);
+      history.push({
+        signature,
+        date:new Date().toISOString(),
+        side:chosenSide,
+        plies:data.rows.length,
+        counts,
+        themes,
+        errors:errors.length,
+        accuracy:ownRows.reduce((sum,row) => sum + Number(row.accuracy || 0),0) / ownRows.length
+      });
+      academyWriteJson(ACADEMY_HISTORY_KEY,history.slice(-30));
+      academyRenderRecommendations();
+    }
+
+    const xadrezAcademyOriginalAnalyzeWholeGame = analyzeWholeGame;
+    analyzeWholeGame = async function() {
+      const previous = analysisData;
+      await xadrezAcademyOriginalAnalyzeWholeGame();
+      if (analysisData && analysisData !== previous && analysisData.rows && analysisData.rows.length) {
+        saveAcademyAnalysisSnapshot(analysisData);
+      }
+    };
+
+'''
+insert_at = html.index("    function connectControls() {")
+html = html[:insert_at] + academy_logic + html[insert_at:]
+
+replace_once(
+    '    function connectControls() {\n      const bind = (id, handler) => {',
+    '    function connectControls() {\n      connectAcademyControls();\n      const bind = (id, handler) => {',
+    "conectar controles da Academia",
+)
+
+index.write_text(html, encoding="utf-8")
+print("XadrezLab v1.3: Academia com biblioteca pesquisável, 28 aulas originais, exercícios legais no tabuleiro, progresso local e trilha adaptativa baseada nas últimas 30 partidas revisadas.")
