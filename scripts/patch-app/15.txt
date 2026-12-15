@@ -1,0 +1,302 @@
+# XadrezLab v1.2 — Chess.com player performance dashboard and monthly game insights.
+from pathlib import Path
+
+index = root / "app/src/main/assets/www/index.html"
+html = index.read_text(encoding="utf-8")
+
+def replace_once(old, new, label):
+    global html
+    count = html.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: esperado 1 trecho, encontrado {count}")
+    html = html.replace(old, new, 1)
+
+css_v12 = r"""
+    .chesscom-stats-panel {
+      display:none; margin-top:12px; padding:12px;
+      border:1px solid #4c6044; border-radius:12px;
+      background:linear-gradient(145deg,#293629,#202920);
+    }
+    .chesscom-stats-head {
+      display:flex; align-items:center; justify-content:space-between;
+      gap:8px; margin-bottom:10px;
+    }
+    .chesscom-stats-head strong { color:#edf4e7; font-size:11px; }
+    .chesscom-stats-head small { color:#a6b49e; font-size:9px; }
+    .chesscom-rating-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .chesscom-rating-card {
+      min-width:0; padding:10px; border:1px solid #465440;
+      border-radius:10px; background:#202820;
+    }
+    .chesscom-rating-top { display:flex; align-items:center; justify-content:space-between; gap:5px; }
+    .chesscom-rating-top span { color:#b8c8ad; font-size:9px; font-weight:850; }
+    .chesscom-rating-top i { color:#91bd65; font-size:9px; font-style:normal; }
+    .chesscom-rating-value { display:block; margin-top:5px; color:#f3f6ed; font-size:23px; font-weight:950; letter-spacing:-.7px; font-variant-numeric:tabular-nums; }
+    .chesscom-rating-best { display:block; margin-top:2px; color:#aebba5; font-size:9px; }
+    .chesscom-rating-record { display:block; margin-top:7px; color:#c0cbb9; font-size:9px; }
+    .chesscom-month-insights {
+      display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+      gap:6px; margin:10px 0; padding:10px;
+      border:1px solid #45533e; border-radius:11px; background:#202920;
+    }
+    .chesscom-month-stat { min-width:0; text-align:center; }
+    .chesscom-month-stat strong { display:block; color:#f0f5e9; font-size:18px; font-weight:950; font-variant-numeric:tabular-nums; }
+    .chesscom-month-stat span { display:block; margin-top:2px; color:#aebba5; font-size:8px; font-weight:800; text-transform:uppercase; letter-spacing:.3px; }
+    .chesscom-month-summary-line { grid-column:1/-1; margin-top:3px; color:#c6d0be; font-size:9px; line-height:1.4; text-align:center; }
+    .chesscom-filter-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:11px 0 7px; }
+    .chesscom-filter-row label { color:#b7c4ae; font-size:10px; font-weight:800; }
+    #chessComTimeFilter { max-width:155px; padding:8px 9px; border:1px solid #4c5d46; border-radius:8px; background:#1b251d; color:#ecf3e5; font:inherit; font-size:10px; }
+    @media(max-width:390px) {
+      .chesscom-rating-grid { gap:6px; }
+      .chesscom-rating-card { padding:8px; }
+      .chesscom-rating-value { font-size:20px; }
+      .chesscom-month-insights { gap:3px; padding:8px 5px; }
+      .chesscom-month-stat strong { font-size:16px; }
+      .chesscom-month-stat span { font-size:7px; }
+    }
+"""
+replace_once("</style>", css_v12 + "\n  </style>", "estilos do painel de desempenho")
+
+replace_once(
+    '''        <div id="chessComProfile" class="chesscom-profile"></div>
+        <div id="chessComArchivePicker" class="chesscom-archive-picker">''',
+    '''        <div id="chessComProfile" class="chesscom-profile"></div>
+        <section id="chessComStatsPanel" class="chesscom-stats-panel" aria-label="Desempenho do jogador">
+          <div class="chesscom-stats-head">
+            <strong>Seu desempenho no Chess.com</strong>
+            <small>Ratings públicos</small>
+          </div>
+          <div id="chessComRatings" class="chesscom-rating-grid"></div>
+        </section>
+        <div id="chessComArchivePicker" class="chesscom-archive-picker">''',
+    "painel de ratings do jogador",
+)
+
+replace_once(
+    '''          <select id="chessComMonth"></select>
+          <div id="chessComGamesList" class="chesscom-games-list">''',
+    '''          <select id="chessComMonth"></select>
+          <div id="chessComMonthSummary" class="chesscom-month-insights" aria-live="polite">
+            <div class="chesscom-month-stat"><strong>—</strong><span>Partidas</span></div>
+            <div class="chesscom-month-stat"><strong>—</strong><span>Vitórias</span></div>
+            <div class="chesscom-month-stat"><strong>—</strong><span>Empates</span></div>
+            <div class="chesscom-month-stat"><strong>—</strong><span>Derrotas</span></div>
+            <div class="chesscom-month-summary-line">Resumo do mês selecionado.</div>
+          </div>
+          <div class="chesscom-filter-row">
+            <label for="chessComTimeFilter">Filtrar por modalidade</label>
+            <select id="chessComTimeFilter">
+              <option value="all">Todas</option>
+              <option value="bullet">Bullet</option>
+              <option value="blitz">Blitz</option>
+              <option value="rapid">Rápida</option>
+              <option value="daily">Diária</option>
+            </select>
+          </div>
+          <div id="chessComGamesList" class="chesscom-games-list">''',
+    "resumo mensal e filtro por modalidade",
+)
+
+replace_once(
+    '''    let chessComGames = [];
+    const chessComArchiveCache = new Map();''',
+    '''    let chessComGames = [];
+    let chessComTimeFilter = "all";
+    const chessComArchiveCache = new Map();
+    const CHESS_COM_USERNAME_KEY = "xadrezlab.chessCom.username.v1";''',
+    "estado do painel Chess.com",
+)
+
+# Render official player ratings and lifetime win/loss/draw records.
+const_marker = "    async function searchChessComPlayer() {"
+if html.count(const_marker) != 1:
+    raise SystemExit("Não encontrei o início da busca de usuário Chess.com.")
+
+stats_functions = r'''    function chessComNumber(value) {
+      const number = Number(value);
+      return Number.isFinite(number) && number > 0 ? Math.round(number).toLocaleString("pt-BR") : "—";
+    }
+
+    function renderChessComStats(stats) {
+      const panel = $("chessComStatsPanel");
+      const grid = $("chessComRatings");
+      if (!panel || !grid) return;
+      const controls = [
+        ["chess_bullet", "Bullet"],
+        ["chess_blitz", "Blitz"],
+        ["chess_rapid", "Rápido"],
+        ["chess_daily", "Diário"]
+      ];
+      const cards = controls.map(([key, label]) => {
+        const item = stats && stats[key] ? stats[key] : {};
+        const current = item.last && item.last.rating;
+        const best = item.best && item.best.rating;
+        const record = item.record || {};
+        const wins = Number(record.win || 0);
+        const losses = Number(record.loss || 0);
+        const draws = Number(record.draw || 0);
+        const hasRecord = wins + losses + draws > 0;
+        const total = wins + losses + draws;
+        const score = hasRecord ? Math.round((wins + draws * 0.5) / total * 100) : null;
+        return '<article class="chesscom-rating-card">' +
+          '<div class="chesscom-rating-top"><span>' + label + '</span><i>' + (score === null ? "—" : score + "% pts") + '</i></div>' +
+          '<strong class="chesscom-rating-value">' + chessComNumber(current) + '</strong>' +
+          '<small class="chesscom-rating-best">Melhor: ' + chessComNumber(best) + '</small>' +
+          '<small class="chesscom-rating-record">' +
+          (hasRecord ? wins + "V · " + draws + "E · " + losses + "D" : "Sem partidas registradas") +
+          '</small></article>';
+      });
+      grid.innerHTML = cards.join("");
+      panel.style.display = "block";
+    }
+
+    function renderChessComMonthSummary() {
+      const panel = $("chessComMonthSummary");
+      if (!panel) return;
+      let wins = 0, draws = 0, losses = 0, other = 0;
+      let whiteGames = 0, blackGames = 0;
+      for (const game of chessComGames) {
+        const white = game.white || {};
+        const black = game.black || {};
+        const whiteIsUser = String(white.username || "").toLowerCase() === chessComUsername;
+        const blackIsUser = String(black.username || "").toLowerCase() === chessComUsername;
+        if (!whiteIsUser && !blackIsUser) continue;
+        const player = whiteIsUser ? white : black;
+        if (whiteIsUser) whiteGames++; else blackGames++;
+        const result = String(player.result || "").toLowerCase();
+        if (result === "win") wins++;
+        else if (["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient", "draw"].includes(result)) draws++;
+        else if (["checkmated", "resigned", "timeout", "abandoned"].includes(result)) losses++;
+        else other++;
+      }
+      const counted = wins + draws + losses;
+      const points = counted ? Math.round((wins + draws * .5) / counted * 100) : 0;
+      panel.innerHTML =
+        '<div class="chesscom-month-stat"><strong>' + chessComGames.length + '</strong><span>Partidas</span></div>' +
+        '<div class="chesscom-month-stat"><strong>' + wins + '</strong><span>Vitórias</span></div>' +
+        '<div class="chesscom-month-stat"><strong>' + draws + '</strong><span>Empates</span></div>' +
+        '<div class="chesscom-month-stat"><strong>' + losses + '</strong><span>Derrotas</span></div>' +
+        '<div class="chesscom-month-summary-line">' +
+        (counted ? "Pontuação: " + points + "% · " + whiteGames + " de brancas · " + blackGames + " de pretas" : "Ainda não há resultados concluídos para calcular o retrospecto.") +
+        (other ? " · " + other + " sem resultado classificado" : "") + '</div>';
+    }
+
+'''
+html = html.replace(const_marker, stats_functions + const_marker);
+
+# Keep the username on this device and display all-time stats from the official endpoint.
+replace_once(
+    '''      $("chessComProfile").style.display = "none";
+      $("chessComArchivePicker").style.display = "none";
+      $("chessComGamesList").innerHTML = "";
+      chessComArchives = [];''',
+    '''      $("chessComProfile").style.display = "none";
+      $("chessComStatsPanel").style.display = "none";
+      $("chessComArchivePicker").style.display = "none";
+      $("chessComGamesList").innerHTML = "";
+      chessComTimeFilter = "all";
+      $("chessComTimeFilter").value = "all";
+      chessComArchives = [];''',
+    "limpar dados anteriores ao trocar o usuário",
+)
+
+replace_once(
+    '''        const profile = await profileResponse.json();
+
+        setChessComStatus("Perfil encontrado. Procurando os meses com partidas públicas…");''',
+    '''        const profile = await profileResponse.json();
+        try {
+          localStorage.setItem(CHESS_COM_USERNAME_KEY, username);
+        } catch (_) {}
+
+        setChessComStatus("Perfil encontrado. Carregando ratings e retrospecto geral…");
+        try {
+          const statsResponse = await chessComRequest(
+            "https://api.chess.com/pub/player/" + encodeURIComponent(username) + "/stats"
+          );
+          const stats = await statsResponse.json();
+          renderChessComStats(stats);
+        } catch (statsError) {
+          $("chessComStatsPanel").style.display = "none";
+          console.warn("Não foi possível carregar os ratings públicos:", statsError);
+        }
+
+        setChessComStatus("Ratings consultados. Procurando os meses com partidas públicas…");''',
+    "consultar ratings em série após o perfil",
+)
+
+replace_once(
+    '''        $("chessComArchivePicker").style.display = "block";
+        monthSelect.value = "0";
+        await loadChessComArchive(0);''',
+    '''        $("chessComArchivePicker").style.display = "block";
+        monthSelect.value = "0";
+        await loadChessComArchive(0);''',
+    "manter abertura do último mês",
+)
+
+# Filter visible archive games by time class; keep monthly summary based on all games.
+replace_once(
+    '''    function renderChessComGames() {
+      const list = $("chessComGamesList");
+      if (!chessComGames.length) {''',
+    '''    function renderChessComGames() {
+      const list = $("chessComGamesList");
+      const visibleGames = chessComTimeFilter === "all"
+        ? chessComGames
+        : chessComGames.filter(game => game.time_class === chessComTimeFilter);
+      if (!chessComGames.length) {''',
+    "iniciar filtro de partidas Chess.com",
+)
+
+replace_once(
+    '''      list.innerHTML = chessComGames.map((game, index) => {''',
+    '''      if (!visibleGames.length) {
+        list.innerHTML = '<div class="home-empty">Não há partidas dessa modalidade neste mês.</div>';
+        return;
+      }
+      list.innerHTML = visibleGames.map(game => {
+        const index = chessComGames.indexOf(game);''',
+    "renderizar lista filtrada sem perder índice de importação",
+)
+
+replace_once(
+    '''        renderChessComGames();
+        setChessComStatus(chessComGames.length''',
+    '''        renderChessComMonthSummary();
+        renderChessComGames();
+        setChessComStatus(chessComGames.length''',
+    "atualizar resumo mensal após carregar arquivo",
+)
+
+# Restore the previously searched public username in the input without querying automatically.
+replace_once(
+    '''      bind("chessComFindBtn", searchChessComPlayer);
+      const chessComUsernameInput = $("chessComUsername");''',
+    '''      bind("chessComFindBtn", searchChessComPlayer);
+      try {
+        $("chessComUsername").value = localStorage.getItem(CHESS_COM_USERNAME_KEY) || "";
+      } catch (_) {}
+      const chessComUsernameInput = $("chessComUsername");''',
+    "restaurar último usuário pesquisado",
+)
+
+replace_once(
+    '''      const chessComMonthSelect = $("chessComMonth");
+      if (chessComMonthSelect) chessComMonthSelect.addEventListener("change", () => {
+        loadChessComArchive(Number(chessComMonthSelect.value));
+      });''',
+    '''      const chessComMonthSelect = $("chessComMonth");
+      if (chessComMonthSelect) chessComMonthSelect.addEventListener("change", () => {
+        loadChessComArchive(Number(chessComMonthSelect.value));
+      });
+      const chessComTimeFilterSelect = $("chessComTimeFilter");
+      if (chessComTimeFilterSelect) chessComTimeFilterSelect.addEventListener("change", () => {
+        chessComTimeFilter = chessComTimeFilterSelect.value || "all";
+        renderChessComGames();
+      });''',
+    "ligar filtro por modalidade",
+)
+
+index.write_text(html, encoding="utf-8")
+print("XadrezLab v1.2: painel de ratings, retrospecto mensal, filtro de modalidades e usuário lembrado.");
