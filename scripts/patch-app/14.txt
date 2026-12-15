@@ -82,7 +82,7 @@ replace_once(
 )
 
 marker = "    function renderSavedGames() {"
-if html.split(marker).length !== 2:
+if html.count(marker) != 1:
     raise SystemExit("Não encontrei renderSavedGames para inserir o importador Chess.com.")
 
 chessComFunctions = r'''    function setChessComStatus(message, kind = "") {
