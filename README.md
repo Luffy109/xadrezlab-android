@@ -1,6 +1,12 @@
-# XadrezLab — Android v1.0
+# XadrezLab — Android v1.1
 
 Aplicativo Android de xadrez com análise local do Stockfish, revisão guiada pelo Mestre Xeque e relatório pós-partida.
+
+## Novidades da versão 1.1
+
+- Busca de perfil público do Chess.com pelo nome de usuário, sem senha ou autenticação.
+- Lista de arquivos mensais públicos e importação individual de partidas em PGN.
+- Integração com a API oficial somente de leitura; XadrezLab não é afiliado ao Chess.com.
 
 ## Novidades da versão 1.0
 
@@ -31,6 +37,10 @@ O reconhecimento tático é deliberadamente apresentado como heurístico. A vers
 A precisão continua baseada em uma adaptação da curva Win%/Accuracy% publicada pelo Lichess; não reproduz integralmente a implementação deles nem a métrica do Chess.com. O Rating da Partida segue sendo um indicador experimental próprio do XadrezLab, não Elo e não calibrado contra uma base de jogadores.
 
 As classificações dos lances usam limites heurísticos em centipawns definidos pelo projeto. Não são os rótulos oficiais de outra plataforma.
+
+## Importar partidas públicas do Chess.com
+
+Na aba **Partidas**, digite o nome de usuário público, escolha um mês disponível e toque em uma partida para carregá-la no analisador. A integração usa a PubAPI somente de leitura: partidas privadas não são disponibilizadas. O XadrezLab é um projeto independente e não é afiliado ao Chess.com.
 
 ## Compilar o APK
 

@@ -1,0 +1,306 @@
+# XadrezLab v1.1 — import public Chess.com games by username.
+from pathlib import Path
+
+index = root / "app/src/main/assets/www/index.html"
+html = index.read_text(encoding="utf-8")
+
+def replace_once(old, new, label):
+    global html
+    count = html.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: esperado 1 trecho, encontrado {count}")
+    html = html.replace(old, new, 1)
+
+css_v11 = r"""
+    .chesscom-import-card { margin:14px 0 17px; padding:14px; border:1px solid #526746; border-radius:15px; background:linear-gradient(145deg,#2b382c,#202820); box-shadow:0 10px 24px #0002; }
+    .chesscom-import-kicker { color:#b8d98e; font-size:9px; font-weight:900; letter-spacing:1.1px; text-transform:uppercase; }
+    .chesscom-import-title { display:block; margin-top:5px; color:#f0f4e9; font-size:14px; font-weight:900; line-height:1.3; }
+    .chesscom-import-subtitle { display:block; margin-top:4px; color:#aab7a3; font-size:10px; line-height:1.5; }
+    .chesscom-import-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-top:12px; }
+    #chessComUsername { width:100%; min-width:0; box-sizing:border-box; padding:11px 12px; border:1px solid #52634d; border-radius:9px; outline:none; background:#18211a; color:#f1f5e9; font:inherit; font-size:12px; }
+    #chessComUsername:focus { border-color:#9cc96a; box-shadow:0 0 0 3px #9cc96a20; }
+    #chessComFindBtn { min-width:82px; padding:9px 12px; border:1px solid #a4d36e; border-radius:9px; background:linear-gradient(180deg,#9ccc5c,#77ad42); color:#192515; font-size:11px; font-weight:900; }
+    #chessComFindBtn:disabled { opacity:.55; }
+    .chesscom-status { margin:9px 1px 0; color:#b6c3ae; font-size:10px; line-height:1.5; }
+    .chesscom-status.error { color:#f0a29a; } .chesscom-status.success { color:#bce68d; }
+    .chesscom-profile { display:none; margin-top:11px; padding:10px 11px; border:1px solid #485a42; border-radius:10px; background:#202a21; color:#ecf3e5; font-size:11px; line-height:1.5; }
+    .chesscom-profile strong { display:block; font-size:12px; }
+    .chesscom-archive-picker { display:none; margin-top:12px; }
+    .chesscom-archive-picker label { display:block; margin-bottom:6px; color:#b7c4ae; font-size:10px; font-weight:800; }
+    #chessComMonth { width:100%; padding:10px; border:1px solid #4c5d46; border-radius:9px; background:#1b251d; color:#ecf3e5; font:inherit; font-size:11px; }
+    .chesscom-games-list { display:grid; gap:8px; margin-top:10px; }
+    .chesscom-game-card { display:flex; align-items:center; gap:10px; width:100%; padding:10px; border:1px solid #414e3e; border-radius:11px; background:#252e25; color:#eef3e8; text-align:left; }
+    .chesscom-game-card:active { background:#354236; }
+    .chesscom-game-icon { display:grid; place-items:center; flex-shrink:0; width:36px; height:36px; border-radius:9px; background:#3a4b34; color:#d4e8b6; font-size:19px; }
+    .chesscom-game-copy { min-width:0; flex:1; }
+    .chesscom-game-copy strong { display:block; color:#f0f4e9; font-size:10px; line-height:1.4; overflow-wrap:anywhere; }
+    .chesscom-game-copy small { display:block; margin-top:4px; color:#a8b5a2; font-size:9px; line-height:1.45; }
+    .chesscom-game-action { flex-shrink:0; padding:7px 9px; border:1px solid #526a45; border-radius:8px; background:#34472e; color:#d7ebbd; font-size:9px; font-weight:850; }
+    @media(max-width:390px) { .chesscom-import-card { padding:11px; } .chesscom-import-form { grid-template-columns:1fr; } #chessComFindBtn { width:100%; min-height:39px; } .chesscom-game-card { gap:7px; padding:8px; } .chesscom-game-action { padding:7px; } }
+"""
+replace_once("</style>", css_v11 + "\n  </style>", "estilos da importação Chess.com")
+
+replace_once(
+    '''      <div id="gamesList" class="games-list">''',
+    '''      <section class="chesscom-import-card" aria-label="Importar partidas públicas do Chess.com">
+        <div class="chesscom-import-kicker">IMPORTAÇÃO POR USUÁRIO</div>
+        <strong class="chesscom-import-title">Encontre suas partidas do Chess.com</strong>
+        <small class="chesscom-import-subtitle">Digite seu nome de usuário público. Não precisa de senha nem login.</small>
+        <div class="chesscom-import-form">
+          <input id="chessComUsername" type="text" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ex.: hikaru" aria-label="Nome de usuário público do Chess.com"/>
+          <button id="chessComFindBtn" type="button">Buscar</button>
+        </div>
+        <p id="chessComStatus" class="chesscom-status" role="status" aria-live="polite">A busca acessa somente partidas públicas disponibilizadas pelo Chess.com.</p>
+        <div id="chessComProfile" class="chesscom-profile"></div>
+        <div id="chessComArchivePicker" class="chesscom-archive-picker">
+          <label for="chessComMonth">Escolha o mês das partidas</label>
+          <select id="chessComMonth"></select>
+          <div id="chessComGamesList" class="chesscom-games-list">
+            <div class="home-empty">As partidas do mês selecionado aparecerão aqui.</div>
+          </div>
+        </div>
+      </section>
+      <div id="gamesList" class="games-list">''',
+    "painel para buscar partidas Chess.com",
+)
+
+replace_once(
+    '''        <p>Versão 1.0 · Análises realizadas no próprio aparelho.</p>''',
+    '''        <p>Versão 1.1 · Análises realizadas no próprio aparelho.</p>
+        <p>O XadrezLab é independente e não é afiliado ao Chess.com. A integração utiliza apenas dados públicos da API oficial.</p>''',
+    "aviso de independência e versão",
+)
+
+replace_once(
+    '''    const SAVED_GAMES_KEY = "xadrezlab.savedGames.v1";''',
+    '''    const SAVED_GAMES_KEY = "xadrezlab.savedGames.v1";
+    let chessComUsername = "";
+    let chessComArchives = [];
+    let chessComGames = [];
+    const chessComArchiveCache = new Map();''',
+    "estado do importador Chess.com",
+)
+
+marker = "    function renderSavedGames() {"
+if html.split(marker).length !== 2:
+    raise SystemExit("Não encontrei renderSavedGames para inserir o importador Chess.com.")
+
+chessComFunctions = r'''    function setChessComStatus(message, kind = "") {
+      const status = $("chessComStatus");
+      if (!status) return;
+      status.textContent = message;
+      status.className = "chesscom-status" + (kind ? " " + kind : "");
+    }
+
+    async function chessComRequest(url) {
+      const response = await fetch(url, {
+        method: "GET",
+        headers: { "Accept": "application/json" },
+        credentials: "omit"
+      });
+      if (response.status === 404) throw new Error("Usuário ou arquivo mensal não encontrado. Confira o nome e tente novamente.");
+      if (response.status === 429) throw new Error("O Chess.com limitou temporariamente as consultas. Aguarde um pouco antes de tentar novamente.");
+      if (response.status === 403) throw new Error("O Chess.com recusou esta consulta. Tente novamente mais tarde.");
+      if (!response.ok) throw new Error("A API pública do Chess.com respondeu com erro HTTP " + response.status + ".");
+      return response;
+    }
+
+    function isValidChessComArchiveUrl(value) {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && url.hostname === "api.chess.com" &&
+          /^\/pub\/player\/[a-z0-9_-]+\/games\/\d{4}\/\d{2}$/.test(url.pathname);
+      } catch (_) { return false; }
+    }
+
+    function chessComMonthLabel(archiveUrl) {
+      const match = archiveUrl.match(/\/(\d{4})\/(\d{2})$/);
+      if (!match) return archiveUrl;
+      return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1))
+        .toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+    }
+
+    async function searchChessComPlayer() {
+      const input = $("chessComUsername");
+      const button = $("chessComFindBtn");
+      const username = String(input.value || "").trim().toLowerCase();
+      if (!/^[a-z0-9_-]{3,25}$/.test(username)) {
+        setChessComStatus("Digite um nome válido (3 a 25 caracteres: letras, números, _ ou -).", "error");
+        input.focus();
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "Buscando…";
+      setChessComStatus("Consultando o perfil público de @" + username + "…");
+      $("chessComProfile").style.display = "none";
+      $("chessComArchivePicker").style.display = "none";
+      $("chessComGamesList").innerHTML = "";
+      chessComArchives = [];
+      chessComGames = [];
+      chessComUsername = username;
+
+      try {
+        const profileResponse = await chessComRequest(
+          "https://api.chess.com/pub/player/" + encodeURIComponent(username)
+        );
+        const profile = await profileResponse.json();
+
+        setChessComStatus("Perfil encontrado. Procurando os meses com partidas públicas…");
+        const archiveResponse = await chessComRequest(
+          "https://api.chess.com/pub/player/" + encodeURIComponent(username) + "/games/archives"
+        );
+        const archiveData = await archiveResponse.json();
+        const archives = Array.isArray(archiveData.archives) ? archiveData.archives : [];
+        chessComArchives = archives.filter(isValidChessComArchiveUrl).reverse();
+
+        const profileName = profile.name && profile.name !== profile.username
+          ? String(profile.name) + " · @" + username
+          : "@" + username;
+        const profileCard = $("chessComProfile");
+        profileCard.textContent = "";
+        const strong = document.createElement("strong");
+        strong.textContent = profileName;
+        const detail = document.createElement("span");
+        detail.textContent = chessComArchives.length
+          ? chessComArchives.length + " meses de arquivo público encontrados."
+          : "Perfil público encontrado, mas não há arquivos públicos de partidas.";
+        profileCard.appendChild(strong);
+        profileCard.appendChild(detail);
+        profileCard.style.display = "block";
+
+        if (!chessComArchives.length) {
+          setChessComStatus("Esse perfil não possui arquivos públicos de partidas disponíveis.", "success");
+          return;
+        }
+
+        const monthSelect = $("chessComMonth");
+        monthSelect.innerHTML = "";
+        chessComArchives.forEach((url, index) => {
+          const option = document.createElement("option");
+          option.value = String(index);
+          option.textContent = chessComMonthLabel(url);
+          monthSelect.appendChild(option);
+        });
+        $("chessComArchivePicker").style.display = "block";
+        monthSelect.value = "0";
+        await loadChessComArchive(0);
+      } catch (error) {
+        const message = error instanceof TypeError
+          ? "Não foi possível conectar à API pública. Confira sua internet e tente novamente."
+          : (error && error.message ? error.message : "Não foi possível carregar esse perfil.");
+        setChessComStatus(message, "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Buscar";
+      }
+    }
+
+    function chessComOutcome(game, ownSide) {
+      const own = ownSide === "white" ? game.white : game.black;
+      const result = own && own.result;
+      if (result === "win") return "Vitória";
+      if (["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"].includes(result)) return "Empate";
+      if (["checkmated", "resigned", "timeout"].includes(result)) return "Derrota";
+      return "Partida finalizada";
+    }
+
+    function renderChessComGames() {
+      const list = $("chessComGamesList");
+      if (!chessComGames.length) {
+        list.innerHTML = '<div class="home-empty">Não há partidas padrão de xadrez importáveis neste mês.</div>';
+        return;
+      }
+
+      list.innerHTML = chessComGames.map((game, index) => {
+        const white = game.white || {};
+        const black = game.black || {};
+        const whiteName = String(white.username || "Brancas");
+        const blackName = String(black.username || "Pretas");
+        const date = game.end_time
+          ? new Date(Number(game.end_time) * 1000).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })
+          : "Data indisponível";
+        const timeLabels = { bullet: "Bullet", blitz: "Blitz", rapid: "Rápida", daily: "Diária" };
+        const timeClass = timeLabels[game.time_class] || "Xadrez";
+        const ownSide = whiteName.toLowerCase() === chessComUsername ? "white" : "black";
+        const outcome = chessComOutcome(game, ownSide);
+        const ratings = (white.rating || "—") + " × " + (black.rating || "—");
+        return '<button class="chesscom-game-card" type="button" data-chess-com-game="' + index + '">' +
+          '<span class="chesscom-game-icon">♟</span>' +
+          '<span class="chesscom-game-copy"><strong>' + appEscape(whiteName) + ' × ' + appEscape(blackName) + '</strong>' +
+          '<small>' + appEscape(date) + ' · ' + appEscape(timeClass) + ' · ' + appEscape(outcome) + ' · ' + appEscape(ratings) + '</small></span>' +
+          '<span class="chesscom-game-action">Importar</span></button>';
+      }).join("");
+    }
+
+    async function loadChessComArchive(index) {
+      const archiveUrl = chessComArchives[index];
+      if (!archiveUrl || !isValidChessComArchiveUrl(archiveUrl)) return;
+      const select = $("chessComMonth");
+      const list = $("chessComGamesList");
+      select.disabled = true;
+      list.innerHTML = '<div class="home-empty">Carregando partidas deste mês…</div>';
+      setChessComStatus("Carregando o arquivo de " + chessComMonthLabel(archiveUrl) + "…");
+      try {
+        let games = chessComArchiveCache.get(archiveUrl);
+        if (!games) {
+          const response = await chessComRequest(archiveUrl);
+          const data = await response.json();
+          games = Array.isArray(data.games) ? data.games : [];
+          chessComArchiveCache.set(archiveUrl, games);
+        }
+        chessComGames = games
+          .filter(game => game && typeof game.pgn === "string" && game.pgn.trim() &&
+            (!game.rules || game.rules === "chess"))
+          .slice()
+          .sort((a, b) => Number(b.end_time || 0) - Number(a.end_time || 0));
+        renderChessComGames();
+        setChessComStatus(chessComGames.length
+          ? chessComGames.length + " partidas disponíveis em " + chessComMonthLabel(archiveUrl) + ". Escolha uma para abrir no analisador."
+          : "Nenhuma partida padrão de xadrez disponível nesse mês.", "success");
+      } catch (error) {
+        list.innerHTML = '<div class="home-empty">Não foi possível carregar esse mês.</div>';
+        setChessComStatus(error && error.message ? error.message : "Falha ao carregar o arquivo mensal.", "error");
+      } finally {
+        select.disabled = false;
+      }
+    }
+
+    function importChessComGame(index) {
+      const game = chessComGames[Number(index)];
+      if (!game || typeof game.pgn !== "string" || !game.pgn.trim()) return;
+      $("pgnInput").value = game.pgn;
+      navigateAppView("analysis");
+      const details = document.querySelector(".pgn-import");
+      if (details) details.open = true;
+      loadPgn();
+    }
+
+'''
+html = html.replace(marker, chessComFunctions + marker);
+
+replace_once(
+    '''      const gamesList = $("gamesList");
+      if (gamesList) gamesList.addEventListener("click", event => {''',
+    '''      bind("chessComFindBtn", searchChessComPlayer);
+      const chessComUsernameInput = $("chessComUsername");
+      if (chessComUsernameInput) chessComUsernameInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") searchChessComPlayer();
+      });
+      const chessComMonthSelect = $("chessComMonth");
+      if (chessComMonthSelect) chessComMonthSelect.addEventListener("change", () => {
+        loadChessComArchive(Number(chessComMonthSelect.value));
+      });
+      const chessComGamesList = $("chessComGamesList");
+      if (chessComGamesList) chessComGamesList.addEventListener("click", event => {
+        const selectedGame = event.target.closest("[data-chess-com-game]");
+        if (selectedGame) importChessComGame(selectedGame.dataset.chessComGame);
+      });
+
+      const gamesList = $("gamesList");
+      if (gamesList) gamesList.addEventListener("click", event => {''',
+    "ações do importador Chess.com",
+)
+
+index.write_text(html, encoding="utf-8")
+print("XadrezLab v1.1: importação de partidas públicas do Chess.com por nome de usuário.")
