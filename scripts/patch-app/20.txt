@@ -1,0 +1,336 @@
+# XadrezLab v1.7 — compact speech-bubble coach, full-strength engine and one analysis button.
+from pathlib import Path
+
+index = root / "app/src/main/assets/www/index.html"
+html = index.read_text(encoding="utf-8")
+
+def replace_once_20(old, new, label):
+    global html
+    count = html.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: esperado 1 trecho, encontrado {count}")
+    html = html.replace(old, new, 1)
+
+# Ship the small transparent coach portrait inside the Android assets.
+avatar_source = Path(__file__).resolve().parent / "coach-avatar.png"
+avatar_target = root / "app/src/main/assets/www/coach-avatar.png"
+if not avatar_source.is_file():
+    raise SystemExit(f"Imagem do Mestre Xeque não encontrada: {avatar_source}")
+avatar_target.parent.mkdir(parents=True, exist_ok=True)
+avatar_target.write_bytes(avatar_source.read_bytes())
+
+# Replace the chess-knight placeholder with the actual illustrated PNG.
+replace_once_20(
+    '<div class="coach-avatar" aria-label="Cavalo, mascote do Mestre Xeque">♞</div>',
+    '<img class="coach-avatar" src="./coach-avatar.png" alt="Mestre Xeque"/>',
+    "avatar do Mestre Xeque",
+)
+replace_once_20(
+    '          <div class="coach-bubble">\n            <div class="coach-verdict">',
+    '          <div class="coach-bubble">\n            <div class="coach-name">MESTRE XEQUE</div>\n            <div class="coach-verdict">',
+    "nome dentro do balão",
+)
+
+# Make the professor look like a compact chat balloon, with the portrait beside it.
+coach_css = r"""
+    #coachBoardStage .coach-stage-head { display:none !important; }
+    #coachBoardStage .coach-shell {
+      display:grid;
+      grid-template-columns:58px minmax(0,1fr);
+      align-items:end;
+      gap:7px;
+      margin:0 0 9px;
+      padding:0;
+      border:0;
+      border-radius:0;
+      background:transparent !important;
+      box-shadow:none !important;
+    }
+    #coachBoardStage .coach-profile {
+      display:flex;
+      align-items:flex-end;
+      justify-content:center;
+      min-width:0;
+      width:58px;
+      height:72px;
+      margin:0;
+      padding:0;
+    }
+    #coachBoardStage .coach-avatar {
+      display:block;
+      width:58px;
+      height:72px;
+      max-width:none;
+      object-fit:contain;
+      object-position:center bottom;
+      border:0;
+      border-radius:0;
+      background:transparent;
+      box-shadow:none;
+      color:transparent;
+      font-size:0;
+    }
+    #coachBoardStage .coach-avatar::after { display:none !important; }
+    #coachBoardStage .coach-id { display:none !important; }
+    #coachBoardStage .coach-bubble {
+      min-width:0;
+      align-self:center;
+      padding:9px 11px;
+      border:1px solid #536c49;
+      border-radius:15px;
+      background:linear-gradient(145deg,#2c392b,#222d23);
+      box-shadow:0 7px 17px #0003,inset 0 1px #ffffff0b;
+      color:#edf3e8;
+      line-height:1.42;
+    }
+    #coachBoardStage .coach-bubble::before {
+      left:-7px;
+      top:calc(50% - 6px);
+      width:12px;
+      height:12px;
+      transform:rotate(-45deg);
+      background:#2a3729;
+      border-left:1px solid #536c49;
+      border-top:1px solid #536c49;
+    }
+    #coachBoardStage .coach-name {
+      margin:0 0 4px;
+      color:#c6e69b;
+      font-size:8px;
+      font-weight:950;
+      letter-spacing:1.25px;
+    }
+    #coachBoardStage .coach-verdict {
+      justify-content:flex-start;
+      gap:7px;
+      margin:0 0 3px;
+    }
+    #coachBoardStage .coach-verdict .tag {
+      padding:3px 6px;
+      font-size:8px;
+    }
+    #coachBoardStage .coach-ply { font-size:8px; }
+    #coachBoardStage .coach-title {
+      margin:0;
+      color:#f3f6ed;
+      font-size:11px;
+      line-height:1.35;
+    }
+    #coachBoardStage .coach-text,
+    #coachBoardStage .coach-move-compare,
+    #coachBoardStage .coach-hint,
+    #coachBoardStage .coach-lesson-detail,
+    #coachBoardStage .coach-mode-btn,
+    #coachBoardStage .coach-show-move-placeholder {
+      display:none !important;
+    }
+    #coachBoardStage .coach-lesson {
+      margin:5px 0 0;
+      padding:0;
+      border:0;
+      border-radius:0;
+      background:transparent;
+    }
+    #coachBoardStage .coach-lesson-head {
+      display:block;
+      margin:0 0 2px;
+    }
+    #coachBoardStage .coach-theme {
+      color:#bfdc9b;
+      font-size:7px;
+      letter-spacing:.8px;
+    }
+    #coachBoardStage .coach-lesson-title {
+      margin:0;
+      color:#eef4e8;
+      font-size:10px;
+      line-height:1.35;
+    }
+    #coachBoardStage .coach-lesson-body {
+      display:-webkit-box;
+      margin:2px 0 0;
+      overflow:hidden;
+      -webkit-box-orient:vertical;
+      -webkit-line-clamp:3;
+      color:#cbd8c3;
+      font-size:9px;
+      line-height:1.38;
+    }
+    #coachBoardStage .coach-consequence-btn {
+      display:none;
+      width:auto;
+      min-height:0;
+      margin:5px 0 0;
+      padding:4px 7px;
+      border-radius:7px;
+      font-size:8px;
+    }
+    #coachBoardStage .coach-variation {
+      margin:5px 0 0;
+      padding-top:4px;
+      border-top:1px solid #43543d;
+    }
+    #coachBoardStage .coach-variation summary {
+      color:#b7cb9e;
+      font-size:8px;
+    }
+    #coachBoardStage .coach-variation .coach-line {
+      margin-top:4px;
+      color:#aebda6;
+      font-size:8px;
+    }
+    #coachBoardStage .coach-actions {
+      display:flex;
+      justify-content:flex-end;
+      margin:3px 0 0;
+    }
+    #coachBoardStage .coach-actions #coachShowMoveBtn,
+    #coachBoardStage .coach-actions #coachPrevBtn,
+    #coachBoardStage .coach-actions #coachNextBtn {
+      display:none !important;
+    }
+    #coachBoardStage .coach-actions #backToSummaryBtn {
+      min-height:27px;
+      padding:4px 8px;
+      font-size:8px;
+    }
+    #coachBoardStage .board-topline { margin-top:7px; }
+    @media(max-width:520px) {
+      #coachBoardStage .coach-shell { grid-template-columns:53px minmax(0,1fr); gap:6px; }
+      #coachBoardStage .coach-profile { width:53px; height:66px; }
+      #coachBoardStage .coach-avatar { width:53px; height:66px; }
+      #coachBoardStage .coach-bubble { padding:8px 9px; border-radius:13px; }
+      #coachBoardStage .coach-lesson-body { font-size:9px; line-height:1.34; }
+    }
+"""
+replace_once_20("</style>", coach_css + "\n  </style>", "layout compacto do Mestre Xeque")
+
+# Only show a tactical follow-up button when the coach actually has a consequence to illustrate.
+replace_once_20(
+    '      $("coachConsequenceBtn").disabled = !lesson.consequenceArrow;\n      $("coachConsequenceBtn").textContent = lesson.consequenceArrow ? "Ver consequência no tabuleiro" : "Sem padrão tático para destacar";',
+    '      $("coachConsequenceBtn").disabled = !lesson.consequenceArrow;\n      $("coachConsequenceBtn").style.display = lesson.consequenceArrow ? "inline-flex" : "none";\n      $("coachConsequenceBtn").textContent = "Ver consequência no tabuleiro";',
+    "ocultar botão tático sem ação",
+)
+
+# Extract the existing engine-result card; keep its IDs and behavior in a collapsed disclosure.
+card_start = html.index('        <div class="analysis-card">')
+card_end = html.index('\n\n        <div class="section">', card_start)
+analysis_card = html[card_start:card_end]
+html = html[:card_start] + html[card_end:]
+
+# Replace both speed selectors and the two visible buttons with a single green Analyze button.
+controls_start = html.index('        <div class="section">\n          <div class="section-title"><span>Como analisar</span>')
+controls_end = html.index('\n\n        <div class="section report">', controls_start)
+new_controls = r'''        <div class="section analysis-run-section">
+          <button id="analyzeGameBtn" type="button" class="btn primary analysis-main-button">⌕ Analisar</button>
+          <button id="analyzePositionBtn" type="button" class="btn" hidden aria-hidden="true" tabindex="-1">Analisar posição</button>
+          <div id="progressWrap" class="progress-wrap">
+            <div class="progress-meta"><span id="progressLabel">Preparando análise…</span><span id="progressCount">0%</span></div>
+            <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+            <div style="margin-top:8px"><button id="stopBtn" class="btn ghost" style="padding:6px 9px">Parar análise</button></div>
+          </div>
+        </div>
+        <details id="engineDetails" class="engine-details">
+          <summary>Ver avaliação detalhada do Stockfish</summary>
+''' + analysis_card + r'''
+        </details>'''
+html = html[:controls_start] + new_controls + html[controls_end:]
+
+# Simplify the tool panel and emphasize the one action.
+analysis_css = r"""
+    .coach-panel .analysis-tools-head { display:none !important; }
+    .analysis-run-section { margin:7px 0 10px !important; }
+    .analysis-main-button {
+      display:block;
+      width:100%;
+      min-height:48px;
+      padding:12px 16px;
+      border:1px solid #a6d46d !important;
+      border-radius:12px;
+      background:linear-gradient(180deg,#98ca5e,#76ad40) !important;
+      box-shadow:0 3px 0 #4e7a2a,0 8px 18px #0003;
+      color:#14200f !important;
+      font-size:16px;
+      font-weight:950;
+      letter-spacing:.2px;
+    }
+    .analysis-main-button:disabled { opacity:.7; box-shadow:none; }
+    .engine-details {
+      margin:7px 0 10px;
+      border:1px solid #3c4b39;
+      border-radius:10px;
+      background:#202820;
+      overflow:hidden;
+    }
+    .engine-details > summary {
+      padding:9px 11px;
+      color:#bdcdb5;
+      font-size:9px;
+      font-weight:850;
+      cursor:pointer;
+      list-style-position:inside;
+    }
+    .engine-details[open] > .analysis-card {
+      margin:0 7px 7px;
+      padding:10px;
+      border-radius:8px;
+    }
+    .engine-details .bestmove-actions .btn { min-height:34px; }
+    @media(max-width:520px) {
+      .analysis-main-button { min-height:45px; font-size:15px; }
+      .engine-details > summary { padding:8px 9px; }
+    }
+"""
+replace_once_20("</style>", analysis_css + "\n  </style>", "botão único e avaliação recolhida")
+
+# The analyzer always uses maximum Stockfish skill and a fixed, stronger search budget.
+replace_once_20(
+    '        const timeMs = Number($("positionSpeed").value || 1600);\n        const result = await searchFen(fen, 13, timeMs);',
+    '        const result = await searchFen(fen, 24, XADREZLAB_MAX_POSITION_MS, { skillLevel:20, multiPV:1 });',
+    "análise máxima de posição",
+)
+replace_once_20(
+    '      const timeMs = Number($("reviewSpeed").value || 250);',
+    '      const timeMs = XADREZLAB_MAX_REVIEW_MS;',
+    "tempo fixo de revisão máxima",
+)
+replace_once_20(
+    '          evaluations.push(await searchFen(positions[i], 8, timeMs));',
+    '          evaluations.push(await searchFen(positions[i], 24, timeMs, { skillLevel:20, multiPV:1 }));',
+    "revisão completa com Stockfish em força máxima",
+)
+
+# A single action reviews the whole game, or analyzes the current position if no moves exist.
+analysis_entry = r'''    const XADREZLAB_MAX_POSITION_MS = 6000;
+    const XADREZLAB_MAX_REVIEW_MS = 1600;
+
+    async function runUnifiedAnalysis() {
+      if (botGameState && botGameState.active) {
+        setNotice("Termine a partida contra o bot antes de analisar com o Stockfish.", "info");
+        return;
+      }
+      if (moveTimeline.length) return analyzeWholeGame();
+      return analyzeCurrentPosition();
+    }
+
+'''
+replace_once_20(
+    '    async function analyzeCurrentPosition() {',
+    analysis_entry + '    async function analyzeCurrentPosition() {',
+    "ação única de análise",
+)
+replace_once_20(
+    '      bind("analyzeGameBtn", analyzeWholeGame);',
+    '      bind("analyzeGameBtn", runUnifiedAnalysis);',
+    "vincular botão único",
+)
+
+# Keep the progress state attached to the visible action while the hidden legacy button remains harmless.
+replace_once_20(
+    '      $("analyzePositionBtn").disabled = isBusy;\n      $("analyzeGameBtn").disabled = isBusy;',
+    '      $("analyzePositionBtn").disabled = isBusy;\n      $("analyzeGameBtn").disabled = isBusy;\n      $("analyzeGameBtn").textContent = isBusy ? "Analisando…" : "⌕ Analisar";',
+    "estado do botão de análise único",
+)
+
+index.write_text(html, encoding="utf-8")
+print("XadrezLab v1.7: Mestre Xeque em balão compacto com PNG, análise simplificada e Stockfish em força máxima.")
