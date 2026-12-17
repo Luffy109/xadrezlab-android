@@ -1,6 +1,14 @@
-# XadrezLab — Android v1.5
+# XadrezLab — Android v1.6
 
 Aplicativo Android de xadrez com análise local do Stockfish, revisão guiada pelo Mestre Xeque e relatório pós-partida.
+
+## Novidades da versão 1.6
+
+- Novo modo Jogar contra bots, com cinco adversários originais: Pipoca, Bento, Faísca, Teca e Atlas.
+- Perfis com níveis de habilidade diferentes e estilos próprios de seleção de lances usando o Stockfish local.
+- Escolha de jogar de brancas, pretas ou aleatoriamente; respostas automáticas, desfazer o último turno, desistir e reiniciar.
+- Partidas contra bots salvas na biblioteca local quando terminam.
+- Os níveis são qualitativos, não ratings Elo calibrados. O modo funciona offline no aparelho e não inclui matchmaking online.
 
 ## Novidades da versão 1.5
 

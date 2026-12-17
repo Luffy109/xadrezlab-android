@@ -1,0 +1,656 @@
+# XadrezLab v1.6 — local bot opponents with distinct strength and play styles.
+from pathlib import Path
+
+index = root / "app/src/main/assets/www/index.html"
+html = index.read_text(encoding="utf-8")
+
+def replace_once(old, new, label):
+    global html
+    count = html.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: esperado 1 trecho, encontrado {count}")
+    html = html.replace(old, new, 1)
+
+# Add a dedicated play area without disturbing the analysis, academy or local game library.
+bot_view = r'''    <section id="playView" class="app-view" aria-label="Jogar contra bots">
+      <div class="app-page-head">
+        <div class="eyebrow">ENCONTRE SEU PRÓXIMO DESAFIO</div>
+        <h2>Jogar contra bots</h2>
+        <p>Escolha um adversário, defina suas peças e jogue partidas amistosas. Todos os bots rodam no próprio aparelho.</p>
+      </div>
+      <section class="bots-hero">
+        <div class="bots-hero-kicker">ADVERSÁRIOS XADREZLAB</div>
+        <h3>Cinco personalidades. Cinco desafios.</h3>
+        <p>Do primeiro treino até uma partida exigente. Cada adversário tem força e comportamento de jogo próprios.</p>
+      </section>
+      <div class="bots-settings">
+        <label for="botSideSelect">Você quer jogar de:</label>
+        <select id="botSideSelect">
+          <option value="w">Brancas</option>
+          <option value="b">Pretas</option>
+          <option value="random">Aleatório</option>
+        </select>
+      </div>
+      <div class="bots-section-title"><strong>Escolha seu adversário</strong><span>Partidas sem rating</span></div>
+      <div id="botCatalog" class="bot-grid">
+        <div class="bot-card-placeholder">Carregando adversários…</div>
+      </div>
+      <div id="botStartStatus" class="bots-footnote" role="status">O Stockfish precisa estar pronto para iniciar uma partida.</div>
+      <div class="bots-info">
+        <strong>Como funcionam os bots?</strong>
+        <p>O motor Stockfish joga localmente com níveis de habilidade diferentes. Os perfis também alteram a seleção entre lances candidatos para dar mais variedade às partidas. Os nomes e personagens são originais do XadrezLab.</p>
+      </div>
+    </section>
+'''
+replace_once(
+    '    <section id="moreView" class="app-view" aria-label="Mais">',
+    bot_view + '\n    <section id="moreView" class="app-view" aria-label="Mais">',
+    "adicionar catálogo de bots",
+)
+
+replace_once(
+    '''        <button id="homeTeacherBtn" class="home-action-card" type="button">
+          <span class="home-action-icon">♞</span>
+          <span class="home-action-copy"><strong>Mestre Xeque</strong><small>Veja explicações e alternativas.</small></span>
+          <span class="home-action-arrow">›</span>
+        </button>''',
+    '''        <button id="homeTeacherBtn" class="home-action-card" type="button">
+          <span class="home-action-icon">♞</span>
+          <span class="home-action-copy"><strong>Mestre Xeque</strong><small>Veja explicações e alternativas.</small></span>
+          <span class="home-action-arrow">›</span>
+        </button>
+        <button id="homeBotsBtn" class="home-action-card" type="button">
+          <span class="home-action-icon">♟</span>
+          <span class="home-action-copy"><strong>Jogar contra bots</strong><small>Treine com cinco adversários locais.</small></span>
+          <span class="home-action-arrow">›</span>
+        </button>''',
+    "atalho de bots na tela inicial",
+)
+
+replace_once(
+    '    <div id="notice" class="notice" role="status"></div>',
+    '''    <div id="botMatchBanner" class="bot-match-banner" style="display:none" aria-live="polite">
+      <div class="bot-match-avatar" id="botMatchAvatar">♟</div>
+      <div class="bot-match-copy">
+        <strong id="botMatchName">Partida contra um bot</strong>
+        <span id="botMatchStatus">Sua vez de jogar.</span>
+        <small id="botMatchComment">Boa partida!</small>
+      </div>
+      <div class="bot-match-actions">
+        <button id="botResignBtn" type="button" class="bot-match-action danger">Desistir</button>
+        <button id="botChangeBtn" type="button" class="bot-match-action">Trocar bot</button>
+      </div>
+    </div>
+    <div id="notice" class="notice" role="status"></div>''',
+    "painel de estado da partida contra bot",
+)
+
+replace_once(
+    '<button class="app-nav-item" type="button" data-app-view="analysis"><span class="app-nav-icon">♟</span><span class="app-nav-label">Analisar</span></button>',
+    '<button class="app-nav-item" type="button" data-app-view="analysis"><span class="app-nav-icon">♟</span><span class="app-nav-label">Analisar</span></button>\n      <button class="app-nav-item" type="button" data-app-view="play"><span class="app-nav-icon">⚔</span><span class="app-nav-label">Jogar</span></button>',
+    "aba Jogar na navegação inferior",
+)
+replace_once(
+    'grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px;',
+    'grid-template-columns:repeat(6,minmax(0,1fr)); gap:2px;',
+    "seis itens na navegação inferior",
+)
+
+# Style the bot catalogue and match-status strip in the existing green visual system.
+bot_css = r"""
+    .bots-hero {
+      padding:19px; margin:4px 0 14px; border:1px solid #60784d; border-radius:16px;
+      background:radial-gradient(circle at 95% 5%,#b6df7730,transparent 12rem),linear-gradient(140deg,#34472e,#202a22);
+    }
+    .bots-hero-kicker { color:#c6e69b; font-size:9px; font-weight:950; letter-spacing:1.5px; }
+    .bots-hero h3 { margin:7px 0 5px; color:#f4f7ed; font-size:22px; line-height:1.15; }
+    .bots-hero p { margin:0; color:#c4d1bc; font-size:11px; line-height:1.55; }
+    .bots-settings {
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      margin:12px 0; padding:12px; border:1px solid #414e3e; border-radius:12px; background:#232c24;
+    }
+    .bots-settings label { color:#e6eddf; font-size:11px; font-weight:800; }
+    #botSideSelect {
+      min-width:126px; padding:9px 10px; border:1px solid #4d6045; border-radius:9px;
+      background:#19231b; color:#eff5e8; font:inherit; font-size:11px;
+    }
+    .bots-section-title { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:16px 1px 9px; }
+    .bots-section-title strong { color:#edf2e8; font-size:13px; }
+    .bots-section-title span { color:#9eab98; font-size:9px; }
+    .bot-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+    .bot-card {
+      display:flex; flex-direction:column; align-items:flex-start; min-width:0; min-height:148px;
+      padding:12px; border:1px solid #465342; border-radius:13px;
+      background:linear-gradient(145deg,#2a342b,#222a23); color:#edf3e8; text-align:left;
+    }
+    .bot-card:active { background:#354336; transform:translateY(1px); }
+    .bot-card-top { display:flex; align-items:center; gap:9px; width:100%; margin-bottom:9px; }
+    .bot-card-avatar {
+      display:grid; place-items:center; flex:0 0 auto; width:39px; height:39px;
+      border:1px solid #71845d; border-radius:12px; background:#35442f; color:#dbedc5; font-size:23px;
+    }
+    .bot-card-title { min-width:0; }
+    .bot-card-title strong { display:block; color:#f1f5eb; font-size:12px; }
+    .bot-card-title small { display:block; margin-top:3px; color:#c0d99e; font-size:9px; font-weight:800; }
+    .bot-card p { margin:0; color:#aebba6; font-size:10px; line-height:1.5; }
+    .bot-card-footer { display:flex; justify-content:space-between; align-items:center; gap:6px; width:100%; margin-top:auto; padding-top:11px; }
+    .bot-style-tag { color:#d2e6b8; font-size:8px; font-weight:850; letter-spacing:.4px; text-transform:uppercase; }
+    .bot-play-tag { padding:6px 8px; border:1px solid #657b50; border-radius:8px; background:#34472e; color:#e0efcf; font-size:9px; font-weight:900; }
+    .bot-card-placeholder { grid-column:1/-1; padding:15px; color:#aeb9a8; text-align:center; font-size:10px; }
+    .bots-footnote { margin-top:10px; color:#aab6a2; font-size:9px; line-height:1.5; }
+    .bots-info { margin-top:14px; padding:12px; border:1px solid #3e4b3b; border-radius:11px; background:#202720; }
+    .bots-info strong { color:#e1ebd8; font-size:10px; }
+    .bots-info p { margin:5px 0 0; color:#9eae98; font-size:9px; line-height:1.55; }
+    .bot-match-banner {
+      display:flex; align-items:center; gap:10px; margin:0 0 10px; padding:10px;
+      border:1px solid #5b7349; border-radius:13px; background:linear-gradient(120deg,#2b3d29,#202a21);
+    }
+    .bot-match-avatar { display:grid; place-items:center; flex:0 0 auto; width:39px; height:39px; border:1px solid #829765; border-radius:11px; background:#3a4d32; color:#e5f2d6; font-size:23px; }
+    .bot-match-copy { flex:1; min-width:0; }
+    .bot-match-copy strong { display:block; color:#f0f5e9; font-size:11px; }
+    .bot-match-copy span { display:block; margin-top:3px; color:#d2e4c4; font-size:9px; line-height:1.35; }
+    .bot-match-copy small { display:block; margin-top:3px; color:#a8b99b; font-size:9px; line-height:1.35; }
+    .bot-match-actions { display:flex; flex-direction:column; gap:5px; flex:0 0 auto; }
+    .bot-match-action { padding:6px 8px; border:1px solid #5b704a; border-radius:7px; background:#35452f; color:#e2edda; font-size:8px; font-weight:850; }
+    .bot-match-action.danger { border-color:#78544a; background:#49332c; color:#f0d2c8; }
+    #analysisView.bot-game-active .coach-panel { display:none; }
+    #analysisView.bot-game-active #coachBoardStage { display:none; }
+    #analysisView.bot-game-active .board-panel { grid-column:1/-1; }
+    #analysisView.bot-game-active .board-wrap { margin-inline:auto; }
+    #analysisView.bot-game-active .game-meta { margin-bottom:9px; }
+    #analysisView.bot-game-active .board-tools { justify-content:space-between; }
+    @media(max-width:520px) {
+      .bot-grid { gap:7px; }
+      .bot-card { min-height:158px; padding:9px; }
+      .bot-card-avatar { width:34px; height:34px; font-size:20px; }
+      .bot-card-title strong { font-size:11px; }
+      .bot-card p { font-size:9px; }
+      .bots-hero { padding:15px; }
+      .bots-hero h3 { font-size:20px; }
+      .bot-match-banner { gap:7px; padding:8px; }
+      .bot-match-avatar { width:33px; height:33px; font-size:20px; }
+      .bot-match-action { padding:6px; font-size:7px; }
+      .app-nav-label { font-size:7px; }
+      .app-nav-icon { font-size:19px; }
+    }
+"""
+replace_once("</style>", bot_css + "\n  </style>", "estilos da área de bots")
+
+# Register the new screen in the existing app navigation.
+replace_once(
+    'const allowed = ["home", "analysis", "games", "academy", "more"];',
+    'const allowed = ["home", "analysis", "games", "play", "academy", "more"];',
+    "permitir tela Jogar",
+)
+replace_once(
+    '      if (target === "games") renderSavedGames();\n      if (target === "academy") renderAcademy();',
+    '      if (target === "games") renderSavedGames();\n      if (target === "play") renderBotCatalog();\n      if (target === "academy") renderAcademy();',
+    "renderizar catálogo de bots ao abrir",
+)
+
+bot_logic = r'''    const XADREZLAB_BOTS = [
+      { id:"pipoca", name:"Pipoca", avatar:"🐣", title:"Aprendiz curioso", level:"Bem fácil", skill:0, multiPV:4, depth:8, timeMs:520, style:"curious", maxLossCp:360,
+        description:"Ainda está aprendendo. Às vezes encontra uma ideia inesperada e às vezes se atrapalha.",
+        greeting:"Oi! Sou a Pipoca. Prometo tentar não me confundir com os cavalos!",
+        lines:["Estou pensando… acho que tenho uma ideia!","Gostei dessa posição. Vamos continuar?","Essa foi por pouco!","Quero aprender uma abertura nova."] },
+      { id:"bento", name:"Bento", avatar:"🐢", title:"Defensor tranquilo", level:"Fácil", skill:4, multiPV:4, depth:10, timeMs:620, style:"solid", maxLossCp:190,
+        description:"Prefere desenvolver as peças, proteger o rei e evitar riscos desnecessários.",
+        greeting:"Prazer! Gosto de posições organizadas e partidas tranquilas. Boa sorte!",
+        lines:["Vou manter minhas peças bem protegidas.","Sem pressa: primeiro, vamos melhorar a posição.","Uma boa defesa também é uma boa jogada."] },
+      { id:"faisca", name:"Faísca", avatar:"🔥", title:"Atacante", level:"Intermediário", skill:8, multiPV:4, depth:12, timeMs:720, style:"aggressive", maxLossCp:105,
+        description:"Gosta de iniciativa, ataques e posições abertas. Não costuma fugir de complicações.",
+        greeting:"Preparado? Eu gosto de atacar. Vamos deixar essa partida interessante!",
+        lines:["Quero tomar a iniciativa!","Adoro quando a posição fica aberta.","Uma ameaça pode valer mais que uma troca.","Vamos ver se você encontra minha ideia."] },
+      { id:"teca", name:"Teca", avatar:"🦉", title:"Caçadora de táticas", level:"Difícil", skill:14, multiPV:3, depth:13, timeMs:850, style:"tactical", maxLossCp:55,
+        description:"Procura xeques, capturas e combinações. Repara bastante nas peças desprotegidas.",
+        greeting:"Olá! Observe as ameaças com cuidado. Uma pequena tática pode mudar tudo.",
+        lines:["Confira as peças que ficaram sem defesa.","Sempre existe uma ameaça escondida.","Calcular antes de mover faz diferença.","Você percebeu a ideia tática?"] },
+      { id:"atlas", name:"Atlas", avatar:"♟", title:"Estrategista", level:"Muito difícil", skill:20, multiPV:1, depth:15, timeMs:1000, style:"precise", maxLossCp:0,
+        description:"O desafio mais forte da equipe. Joga com a força máxima configurada do Stockfish local.",
+        greeting:"Sou Atlas. Jogue com atenção: vou aproveitar as oportunidades que aparecerem.",
+        lines:["A posição exige precisão.","Cada tempo importa.","Vamos continuar. Ainda há muito jogo."] }
+    ];
+
+    let botGameState = null;
+    let botThinking = false;
+
+    function findBotProfile(id) {
+      return XADREZLAB_BOTS.find(bot => bot.id === id) || null;
+    }
+
+    function renderBotCatalog() {
+      const catalog = $("botCatalog");
+      if (!catalog) return;
+      catalog.innerHTML = XADREZLAB_BOTS.map(bot =>
+        '<button type="button" class="bot-card" data-bot-id="' + appEscape(bot.id) + '">' +
+          '<div class="bot-card-top"><span class="bot-card-avatar">' + bot.avatar + '</span><span class="bot-card-title"><strong>' + appEscape(bot.name) + '</strong><small>' + appEscape(bot.title) + '</small></span></div>' +
+          '<p>' + appEscape(bot.description) + '</p>' +
+          '<div class="bot-card-footer"><span class="bot-style-tag">' + appEscape(bot.level) + '</span><span class="bot-play-tag">Jogar →</span></div>' +
+        '</button>'
+      ).join("");
+      const status = $("botStartStatus");
+      if (status) status.textContent = engineReady ? "Stockfish pronto · partidas executadas localmente." : "O Stockfish ainda está carregando. Aguarde o indicador ficar verde.";
+    }
+
+    function updateBotMatchBanner() {
+      const banner = $("botMatchBanner");
+      const analysisView = $("analysisView");
+      if (!banner || !analysisView) return;
+      if (!botGameState) {
+        banner.style.display = "none";
+        analysisView.classList.remove("bot-game-active");
+        return;
+      }
+      banner.style.display = "flex";
+      analysisView.classList.toggle("bot-game-active", !!botGameState.active);
+      const profile = botGameState.profile;
+      $("botMatchAvatar").textContent = profile.avatar;
+      $("botMatchName").textContent = "Você × " + profile.name;
+      $("botMatchStatus").textContent = botGameState.status || "Partida amistosa";
+      $("botMatchComment").textContent = botGameState.lastComment || profile.greeting;
+      $("botResignBtn").textContent = botGameState.active ? "Desistir" : "Jogar novamente";
+      $("botResignBtn").classList.toggle("danger", !!botGameState.active);
+    }
+
+    function setBotComment(status, comment) {
+      if (!botGameState) return;
+      if (status) botGameState.status = status;
+      if (comment) botGameState.lastComment = comment;
+      updateBotMatchBanner();
+    }
+
+    function botMoveFromUci(uci) {
+      if (!uci || uci === "(none)" || uci === "0000" || uci.length < 4) return null;
+      const move = { from:uci.slice(0,2), to:uci.slice(2,4) };
+      if (uci.length > 4) move.promotion = uci[4];
+      return move;
+    }
+
+    function chooseBotCandidate(fen, result, profile) {
+      const candidates = Array.isArray(result.candidates) && result.candidates.length
+        ? result.candidates.filter(item => item && item.pv && item.pv.length)
+        : [{ pv:[result.bestmove], score:result.score, depth:result.depth, multipv:1 }];
+      if (!candidates.length) return result.bestmove;
+      candidates.sort((a,b) => Number(a.multipv || 1) - Number(b.multipv || 1));
+      const bestScore = scoreAsCp(candidates[0].score || result.score);
+      let eligible = candidates.filter(candidate => bestScore - scoreAsCp(candidate.score) <= profile.maxLossCp);
+      if (!eligible.length) eligible = [candidates[0]];
+      if (profile.style === "precise" || eligible.length === 1) return eligible[0].pv[0];
+
+      const ranked = eligible.map(candidate => {
+        const uci = candidate.pv[0];
+        const temp = new Chess(fen);
+        const moveSpec = botMoveFromUci(uci);
+        let move = null;
+        try { move = temp.move(moveSpec); } catch (_) {}
+        if (!move) return { uci, value:-9999 };
+        const givesCheck = temp.isCheck();
+        const captures = !!move.captured;
+        const opponent = move.color === "w" ? "b" : "w";
+        const attacked = temp.isAttacked(move.to, opponent);
+        let value = 0;
+        if (profile.style === "aggressive") value += (givesCheck ? 120 : 0) + (captures ? 55 : 0) - (attacked ? 12 : 0);
+        else if (profile.style === "tactical") value += (givesCheck ? 145 : 0) + (captures ? 75 : 0) - (attacked ? 18 : 0);
+        else if (profile.style === "solid") value += (attacked ? -85 : 28) + (givesCheck ? 12 : 0) + (captures ? 8 : 0);
+        else if (profile.style === "curious") value += Math.random() * 100;
+        return { uci, value };
+      }).filter(item => item.value > -9000);
+      if (!ranked.length) return candidates[0].pv[0];
+      ranked.sort((a,b) => b.value - a.value);
+      if (profile.style === "curious" && ranked.length > 1) {
+        const pool = ranked.slice(0, Math.min(3, ranked.length));
+        return pool[Math.floor(Math.random() * pool.length)].uci;
+      }
+      return ranked[0].uci;
+    }
+
+    function botMoveComment(profile, move) {
+      if (move && move.san && move.san.includes("+")) return "Xeque! Quero ver como você vai responder.";
+      if (move && move.captured) {
+        if (profile.style === "aggressive" || profile.style === "tactical") return "Consegui abrir uma oportunidade com essa captura.";
+        return "Uma peça a menos no tabuleiro. Vamos continuar.";
+      }
+      const lines = profile.lines || [];
+      return lines.length ? lines[Math.floor(Math.random() * lines.length)] : "Sua vez!";
+    }
+
+    function recordBotMove(move) {
+      const history = game.history({ verbose:true });
+      moveTimeline = moveTimeline.slice(0, currentPly);
+      moveTimeline.push(moveRecord(history[history.length - 1]));
+      currentPly = moveTimeline.length;
+      selected = null;
+      promotionChoices = [];
+      $("promotionBox").style.display = "none";
+      analysisData = null;
+      reviewRows = [];
+      selectedReviewPly = 0;
+      coachArrow = null;
+      coachTacticArrow = null;
+      coachHighlights = [];
+      clearEvaluation();
+      renderBoard();
+      updatePlayerStrip();
+      renderDashboard();
+    }
+
+    function finishBotGame(reason) {
+      if (!botGameState || !botGameState.active) return;
+      const state = botGameState;
+      state.active = false;
+      botThinking = false;
+      let outcome = "Empate";
+      let resultTag = "1/2-1/2";
+      if (reason === "resigned") {
+        outcome = state.profile.name + " venceu. Você pode tentar novamente!";
+        resultTag = state.humanColor === "w" ? "0-1" : "1-0";
+      } else if (game.isCheckmate()) {
+        const humanWasMated = game.turn() === state.humanColor;
+        outcome = humanWasMated ? state.profile.name + " venceu por xeque-mate." : "Você venceu por xeque-mate!";
+        resultTag = humanWasMated ? (state.humanColor === "w" ? "0-1" : "1-0") : (state.humanColor === "w" ? "1-0" : "0-1");
+      } else if (game.isDraw()) {
+        outcome = "Empate! Boa partida dos dois lados.";
+      }
+      state.status = outcome;
+      state.lastComment = reason === "resigned" ? "Quando quiser, podemos tentar outra partida." : "Partida encerrada. Você pode revisar os lances com o Stockfish e o Mestre Xeque.";
+      try {
+        game.header("Event", "XadrezLab · Partida contra bot", "White", gameHeaders.White || "Brancas", "Black", gameHeaders.Black || "Pretas", "Result", resultTag);
+        saveImportedGame(game.pgn());
+        renderSavedGames();
+        renderDashboard();
+      } catch (error) { console.warn("Não foi possível salvar a partida contra bot:", error); }
+      updateBotMatchBanner();
+      setNotice(outcome + " A partida foi salva no seu histórico.", "info");
+    }
+
+    function scheduleBotTurn(delay = 260) {
+      const match = botGameState;
+      if (!match || !match.active || botThinking) return;
+      window.setTimeout(() => {
+        if (botGameState === match && match.active) playBotTurn();
+      }, delay);
+    }
+
+    async function playBotTurn() {
+      const match = botGameState;
+      if (!match || !match.active || botThinking || game.turn() === match.humanColor) return;
+      if (!engineReady || !worker) {
+        setBotComment("Esperando o Stockfish ficar pronto…", "O motor ainda está carregando. Já vou jogar.");
+        return;
+      }
+      if (engineStopping) { scheduleBotTurn(450); return; }
+      const fen = game.fen();
+      botThinking = true;
+      setBotComment("" + match.profile.name + " está pensando…", "Estou procurando uma boa continuação.");
+      try {
+        const result = await searchFen(fen, match.profile.depth, match.profile.timeMs, {
+          skillLevel:match.profile.skill,
+          multiPV:match.profile.multiPV
+        });
+        if (botGameState !== match || !match.active || game.fen() !== fen) return;
+        const uci = chooseBotCandidate(fen, result, match.profile);
+        const spec = botMoveFromUci(uci);
+        if (!spec) throw new Error("O motor não encontrou um lance legal.");
+        const played = game.move(spec);
+        if (!played) throw new Error("O motor retornou um lance que não pôde ser aplicado.");
+        botThinking = false;
+        recordBotMove(played);
+        setBotComment(game.isCheckmate() ? "Xeque-mate!" : (game.isCheck() ? "Xeque. Sua vez!" : "Sua vez de jogar."), botMoveComment(match.profile, played));
+        if (game.isGameOver()) finishBotGame("completed");
+      } catch (error) {
+        if (botGameState !== match || !match.active) return;
+        botThinking = false;
+        if (engineStopping || /encerrando a análise anterior/i.test(error.message || "")) {
+          setBotComment("Preparando o próximo lance…", "O motor está finalizando uma busca anterior.");
+          scheduleBotTurn(500);
+          return;
+        }
+        setBotComment("Não consegui calcular o lance.", error.message || "Tente iniciar a partida novamente.");
+        setNotice("O bot não conseguiu jogar: " + (error.message || "erro no Stockfish"));
+      } finally {
+        if (botGameState === match && match.active) botThinking = false;
+      }
+    }
+
+    function undoBotTurn() {
+      if (!botGameState || !botGameState.active || botThinking || currentPly <= 0) return;
+      const targetPly = Math.max(0, currentPly - 2);
+      const restored = new Chess(initialFen);
+      try {
+        moveTimeline.slice(0, targetPly).forEach(item => restored.move({ from:item.from, to:item.to, promotion:item.promotion }));
+      } catch (_) {
+        setNotice("Não consegui voltar essa sequência. Tente iniciar uma nova partida.");
+        return;
+      }
+      game = restored;
+      moveTimeline = moveTimeline.slice(0, targetPly);
+      currentPly = targetPly;
+      selected = null;
+      clearEvaluation();
+      renderBoard();
+      updatePlayerStrip();
+      setBotComment("Lance desfeito.", "Tudo bem! Você pode tentar uma alternativa.");
+      if (game.turn() !== botGameState.humanColor) scheduleBotTurn(350);
+    }
+
+    function startBotGame(botId, forcedSide = null) {
+      const profile = findBotProfile(botId);
+      if (!profile) return;
+      if (!engineReady) {
+        const status = $("botStartStatus");
+        if (status) status.textContent = "Aguarde o Stockfish ficar pronto antes de iniciar a partida.";
+        setNotice("O Stockfish ainda está carregando. Tente novamente quando o indicador ficar verde.", "info");
+        return;
+      }
+      if (activeSearch) stopAnalysis();
+      let humanColor = forcedSide || $("botSideSelect")?.value || "w";
+      if (humanColor === "random") humanColor = Math.random() < 0.5 ? "w" : "b";
+      if (humanColor !== "w" && humanColor !== "b") humanColor = "w";
+      analysisData = null;
+      reviewRows = [];
+      selectedReviewPly = 0;
+      moveTimeline = [];
+      currentPly = 0;
+      selected = null;
+      flipped = humanColor === "b";
+      coachArrow = null;
+      coachTacticArrow = null;
+      coachHighlights = [];
+      botThinking = false;
+      game = new Chess();
+      initialFen = game.fen();
+      gameHeaders = {
+        White: humanColor === "w" ? "Você" : profile.name,
+        Black: humanColor === "b" ? "Você" : profile.name,
+        Event: "XadrezLab · Partida contra bot"
+      };
+      game.header("Event", gameHeaders.Event, "White", gameHeaders.White, "Black", gameHeaders.Black);
+      botGameState = { active:true, profile, humanColor, status:"Partida iniciada · " + (humanColor === "w" ? "você joga de brancas" : "você joga de pretas"), lastComment:profile.greeting, saved:false };
+      $("pgnInput").value = "";
+      $("report").className = "report-placeholder";
+      $("report").textContent = "Sua partida contra " + profile.name + " aparecerá aqui depois que terminar.";
+      $("backToSummaryBtn").style.display = "none";
+      clearEvaluation();
+      updateBotMatchBanner();
+      updatePlayerStrip();
+      setCoachEmpty("Partida amistosa", "Você está jogando contra " + profile.name + ". Depois da partida, poderá pedir uma análise completa.", "BOT");
+      navigateAppView("analysis");
+      renderBoard();
+      if (humanColor !== "w") scheduleBotTurn(450);
+    }
+
+    function connectBotControls() {
+      const catalog = $("botCatalog");
+      if (catalog) catalog.addEventListener("click", event => {
+        const card = event.target.closest("[data-bot-id]");
+        if (card) startBotGame(card.dataset.botId);
+      });
+      const start = $("homeBotsBtn");
+      if (start) start.addEventListener("click", () => navigateAppView("play"));
+      const resign = $("botResignBtn");
+      if (resign) resign.addEventListener("click", () => {
+        if (botGameState && botGameState.active) finishBotGame("resigned");
+        else navigateAppView("play");
+      });
+      const change = $("botChangeBtn");
+      if (change) change.addEventListener("click", () => navigateAppView("play"));
+    }
+
+'''
+insert_at = html.index("    function renderBoard() {")
+html = html[:insert_at] + bot_logic + html[insert_at:]
+
+# Keep the player from moving while the bot is thinking or while it is the bot's turn.
+replace_once(
+    '''    function onSquareClick(square) {
+      if (activeSearch) stopAnalysis();
+      if (game.isGameOver()) return;''',
+    '''    function onSquareClick(square) {
+      if (botGameState && (!botGameState.active || botThinking || game.turn() !== botGameState.humanColor)) return;
+      if (activeSearch) stopAnalysis();
+      if (game.isGameOver()) return;''',
+    "bloquear input durante o turno do bot",
+)
+
+# After a legal human move, automatically schedule the bot's reply.
+make_start = html.index("    function makeMove(move) {")
+make_end = html.index("    function parseInfo(line)", make_start)
+make_section = html[make_start:make_end]
+replace_make = '''        setCoachEmpty("Novo lance na partida", "Quando quiser revisar, toque em “Analisar partida e chamar o professor”.");
+        renderBoard();'''
+if make_section.count(replace_make) != 1:
+    raise SystemExit("Não encontrei o final único de makeMove para iniciar a resposta do bot.")
+make_section = make_section.replace(
+    replace_make,
+    '''        setCoachEmpty("Novo lance na partida", "Quando quiser revisar, toque em “Analisar partida e chamar o professor”.");
+        renderBoard();
+        if (botGameState && botGameState.active) {
+          if (game.isGameOver()) finishBotGame("completed");
+          else {
+            setBotComment("Sua jogada foi registrada.", "Boa! Agora é minha vez de pensar.");
+            scheduleBotTurn(320);
+          }
+        }''',
+    1
+)
+html = html[:make_start] + make_section + html[make_end:]
+
+# Preserve the best candidates returned by MultiPV so stylistic bots can choose among plausible moves.
+replace_once(
+    '''      const pvMatch = line.match(/\\bpv (.+)$/);
+      let score = null;
+      if (cpMatch) score = { type: "cp", value: Number(cpMatch[1]) };
+      if (mateMatch) score = { type: "mate", value: Number(mateMatch[1]) };
+      return { depth, score, pv: pvMatch ? pvMatch[1].trim().split(/\\s+/) : [] };''',
+    '''      const pvMatch = line.match(/\\bpv (.+)$/);
+      const multipv = Number((line.match(/\\bmultipv (\\d+)/) || [])[1] || 1);
+      let score = null;
+      if (cpMatch) score = { type: "cp", value: Number(cpMatch[1]) };
+      if (mateMatch) score = { type: "mate", value: Number(mateMatch[1]) };
+      return { depth, multipv, score, pv: pvMatch ? pvMatch[1].trim().split(/\\s+/) : [] };''',
+    "ler índice MultiPV nas linhas do Stockfish",
+)
+replace_once(
+    '''        if (line.startsWith("info ") && activeSearch) {
+          const parsed = parseInfo(line);
+          if (parsed.score) activeSearch.latest = parsed;
+          if (parsed.depth) $("depthLabel").textContent = "Profundidade " + parsed.depth;
+          return;
+        }''',
+    '''        if (line.startsWith("info ") && activeSearch) {
+          const parsed = parseInfo(line);
+          if (parsed.score) {
+            if (parsed.multipv === 1) activeSearch.latest = parsed;
+            if (parsed.pv && parsed.pv.length) {
+              const previous = activeSearch.candidates[parsed.multipv - 1];
+              if (!previous || parsed.depth >= previous.depth) activeSearch.candidates[parsed.multipv - 1] = parsed;
+            }
+          }
+          if (parsed.depth) $("depthLabel").textContent = "Profundidade " + parsed.depth;
+          return;
+        }''',
+    "armazenar variantes candidatas do motor",
+)
+replace_once(
+    '''          search.resolve({ bestmove: line.split(/\\s+/)[1], score: search.latest?.score || null, depth: search.latest?.depth || 0, pv: search.latest?.pv || [] });''',
+    '''          search.resolve({ bestmove: line.split(/\\s+/)[1], score: search.latest?.score || null, depth: search.latest?.depth || 0, pv: search.latest?.pv || [], candidates: search.candidates.filter(Boolean) });''',
+    "devolver candidatos MultiPV para o seletor de estilo",
+)
+replace_once(
+    '''    function searchFen(fen, depth = 12, timeMs = 0) {
+      return new Promise((resolve, reject) => {''',
+    '''    function searchFen(fen, depth = 12, timeMs = 0, engineOptions = {}) {
+      return new Promise((resolve, reject) => {''',
+    "permitir opções de força para os bots",
+)
+replace_once(
+    '''        const search = { resolve, reject, latest: null, timeout: null };''',
+    '''        const search = { resolve, reject, latest: null, timeout: null, candidates: [] };''',
+    "guardar lista de lances candidatos por busca",
+)
+replace_once(
+    '''        try {
+          worker.postMessage("position fen " + fen);
+          worker.postMessage(timeMs > 0 ? "go movetime " + timeMs : "go depth " + depth);''',
+    '''        try {
+          const skillLevel = Math.max(0, Math.min(20, Number(engineOptions.skillLevel ?? 20)));
+          const multiPV = Math.max(1, Math.min(4, Number(engineOptions.multiPV ?? 1)));
+          worker.postMessage("setoption name UCI_LimitStrength value false");
+          worker.postMessage("setoption name Skill Level value " + skillLevel);
+          worker.postMessage("setoption name MultiPV value " + multiPV);
+          worker.postMessage("position fen " + fen);
+          worker.postMessage(timeMs > 0 ? "go movetime " + timeMs : "go depth " + depth);''',
+    "configurar força e MultiPV antes de cada busca",
+)
+
+# A new unrelated game or a PGN import must stop bot mode.
+replace_once(
+    '''    function startNewGame() {
+      analysisData = null;''',
+    '''    function startNewGame() {
+      if (activeSearch) stopAnalysis();
+      botGameState = null;
+      botThinking = false;
+      updateBotMatchBanner();
+      analysisData = null;''',
+    "desativar o bot ao iniciar uma partida local nova",
+)
+replace_once(
+    '''    function loadPgn() {
+      if (activeSearch) stopAnalysis();''',
+    '''    function loadPgn() {
+      if (activeSearch) stopAnalysis();
+      botGameState = null;
+      botThinking = false;
+      updateBotMatchBanner();''',
+    "encerrar modo bot ao importar PGN",
+)
+
+# Connect bot actions to the existing event wiring and route the new view.
+connect_start = html.index("    function connectControls() {")
+connect_end = html.index("\n    try {\n      const module = await import(CHESS_MODULE_URL);", connect_start)
+connect_section = html[connect_start:connect_end]
+if connect_section.count("      connectAcademyControls();") != 1:
+    raise SystemExit("Não encontrei a conexão da Academia em connectControls.")
+connect_section = connect_section.replace("      connectAcademyControls();", "      connectAcademyControls();\n      connectBotControls();", 1)
+if connect_section.count('      bind("undoBtn", () => reviewRows.length') != 1:
+    raise SystemExit("Não encontrei o controle único de desfazer.")
+connect_section = connect_section.replace(
+    '      bind("undoBtn", () => reviewRows.length',
+    '      bind("undoBtn", () => botGameState && botGameState.active ? undoBotTurn() : (reviewRows.length',
+    1
+)
+connect_section = connect_section.replace(
+    ': goToPly(currentPly - 1));\n      bind("resetBtn"',
+    ': goToPly(currentPly - 1)));\n      bind("resetBtn"',
+    1
+)
+connect_section = connect_section.replace(
+    '      bind("resetBtn", () => {\n        analysisData = null;',
+    '      bind("resetBtn", () => {\n        if (botGameState && botGameState.active) { startBotGame(botGameState.profile.id, botGameState.humanColor); return; }\n        analysisData = null;',
+    1
+)
+html = html[:connect_start] + connect_section + html[connect_end:]
+
+index.write_text(html, encoding="utf-8")
+print("XadrezLab v1.6: catálogo de cinco bots locais, partida automatizada, estilos de lance e níveis Stockfish implementados.")
