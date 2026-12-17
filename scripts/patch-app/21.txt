@@ -1,0 +1,30 @@
+# XadrezLab v1.8 — restore the chessboard during bot matches.
+from pathlib import Path
+
+index = root / "app/src/main/assets/www/index.html"
+html = index.read_text(encoding="utf-8")
+
+css = r"""
+    /* The board is nested inside #coachBoardStage. Hide only the coach,
+       never the stage that also owns the actual chessboard. */
+    #analysisView.bot-game-active #coachBoardStage {
+      display:block !important;
+    }
+    #analysisView.bot-game-active #coachBoardStage > .coach-shell {
+      display:none !important;
+    }
+    #analysisView.bot-game-active #coachBoardStage .board-topline {
+      display:flex !important;
+    }
+    #analysisView.bot-game-active #coachBoardStage .board-wrap {
+      display:block !important;
+      width:min(100%,620px);
+      margin:0 auto;
+    }
+"""
+
+if html.count("</style>") != 1:
+    raise SystemExit("Não encontrei exatamente um fechamento de style para corrigir a tela dos bots.")
+html = html.replace("</style>", css + "\n  </style>", 1)
+index.write_text(html, encoding="utf-8")
+print("XadrezLab v1.8: tabuleiro preservado e jogável durante partidas contra bots.")
