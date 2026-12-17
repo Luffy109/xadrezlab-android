@@ -1,0 +1,284 @@
+# XadrezLab v1.5 — keep the move coach attached to the board during post-game review.
+from pathlib import Path
+
+index = root / "app/src/main/assets/www/index.html"
+html = index.read_text(encoding="utf-8")
+
+def replace_once(old, new, label):
+    global html
+    count = html.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: esperado 1 trecho, encontrado {count}")
+    html = html.replace(old, new, 1)
+
+# Move the teacher header and its live card out of the lower analysis-tools panel.
+old_teacher_head = '''        <div class="panel-head">
+          <div><div class="eyebrow">ANÁLISE DA PARTIDA</div><h2>Seu professor</h2></div>
+          <span id="depthLabel" class="muted" style="font-size:11px">Stockfish —</span>
+        </div>
+
+'''
+replace_once(old_teacher_head, "", "remover cabeçalho antigo do professor")
+
+shell_start = html.index('        <div class="coach-shell" aria-live="polite">')
+shell_end = html.index('        <div class="analysis-card">', shell_start)
+coach_shell = html[shell_start:shell_end]
+html = html[:shell_start] + html[shell_end:]
+
+# Add a compact review header and put the teacher immediately above the board.
+stage_intro = '''        <div id="coachBoardStage" class="coach-board-stage">
+          <div class="panel-head coach-stage-head">
+            <div><div class="eyebrow">REVISÃO DA PARTIDA</div><h2>Mestre Xeque</h2></div>
+            <span id="depthLabel" class="muted" style="font-size:10px">Stockfish —</span>
+          </div>
+''' + coach_shell
+replace_once('        <div class="board-topline">', stage_intro + '        <div class="board-topline">', "posicionar o professor acima do tabuleiro")
+
+replace_once(
+    '        <div class="board-wrap"><div id="board" aria-label="Tabuleiro de xadrez"></div></div>',
+    '        <div class="board-wrap"><div id="board" aria-label="Tabuleiro de xadrez"></div></div>\\n        </div>',
+    "fechar área conjunta de professor e tabuleiro",
+)
+
+# The lower panel now contains motor controls, the report and PGN import only.
+replace_once(
+    '      <section class="panel coach-panel">\\n',
+    '''      <section class="panel coach-panel">
+        <div class="panel-head analysis-tools-head">
+          <div><div class="eyebrow">FERRAMENTAS</div><h2>Análise e relatório</h2></div>
+        </div>
+''',
+    "identificar o painel inferior como ferramentas de análise",
+)
+
+# Keep the lengthy PV hidden until the user asks for it.
+replace_once(
+    '<div id="coachLine" class="coach-line">A sequência sugerida vai aparecer aqui.</div>',
+    '<details class="coach-variation"><summary>Ver linha de continuação do motor</summary><div id="coachLine" class="coach-line">A sequência sugerida vai aparecer aqui.</div></details>',
+    "recolher variante longa do motor",
+)
+
+# Compact the coach card so the board remains visible on a phone.
+css = r"""
+    .coach-board-stage {
+      margin:0 0 12px;
+      scroll-margin-top:10px;
+    }
+    .coach-stage-head {
+      align-items:center;
+      margin:0 0 7px;
+    }
+    .coach-stage-head h2 {
+      font-size:14px;
+      margin-top:1px;
+    }
+    .coach-stage-head .eyebrow {
+      font-size:8px;
+      letter-spacing:1.2px;
+    }
+    #coachBoardStage .coach-shell {
+      margin:0;
+      padding:9px 10px;
+      border-radius:13px;
+      box-shadow:0 8px 20px #0003,inset 0 1px #ffffff0c;
+    }
+    #coachBoardStage .coach-profile {
+      align-items:center;
+      gap:8px;
+      margin:0 0 6px;
+    }
+    #coachBoardStage .coach-avatar {
+      width:36px;
+      height:36px;
+      border-radius:11px;
+      font-size:25px;
+    }
+    #coachBoardStage .coach-avatar::after {
+      width:14px;
+      height:14px;
+      right:-4px;
+      top:-5px;
+      font-size:9px;
+    }
+    #coachBoardStage .coach-id small {
+      font-size:8px;
+      letter-spacing:1px;
+    }
+    #coachBoardStage .coach-id strong {
+      font-size:13px;
+      margin-top:1px;
+    }
+    #coachBoardStage .coach-id span,
+    #coachBoardStage .coach-text,
+    #coachBoardStage .coach-hint {
+      display:none;
+    }
+    #coachBoardStage .coach-bubble {
+      padding:8px 9px;
+      border-radius:10px;
+      line-height:1.4;
+    }
+    #coachBoardStage .coach-verdict {
+      gap:6px;
+      margin-bottom:4px;
+    }
+    #coachBoardStage .coach-verdict .tag {
+      padding:4px 7px;
+      font-size:9px;
+    }
+    #coachBoardStage .coach-ply {
+      font-size:9px;
+    }
+    #coachBoardStage .coach-title {
+      font-size:12px;
+      line-height:1.35;
+    }
+    #coachBoardStage .coach-move-compare {
+      gap:6px;
+      margin-top:7px;
+    }
+    #coachBoardStage .coach-move-box {
+      padding:6px 8px;
+      border-radius:8px;
+    }
+    #coachBoardStage .coach-move-box small {
+      font-size:8px;
+      letter-spacing:.4px;
+    }
+    #coachBoardStage .coach-move-box strong {
+      margin-top:2px;
+      font-size:15px;
+    }
+    #coachBoardStage .coach-lesson {
+      margin-top:7px;
+      padding:8px;
+      border-radius:9px;
+    }
+    #coachBoardStage .coach-lesson-head {
+      gap:5px;
+      margin-bottom:4px;
+    }
+    #coachBoardStage .coach-theme {
+      font-size:8px;
+      letter-spacing:.45px;
+    }
+    #coachBoardStage .coach-mode-btn {
+      padding:4px 6px;
+      font-size:8px;
+    }
+    #coachBoardStage .coach-lesson-title {
+      font-size:11px;
+      line-height:1.3;
+    }
+    #coachBoardStage .coach-lesson-body {
+      margin:4px 0 0;
+      font-size:10px;
+      line-height:1.4;
+    }
+    #coachBoardStage .coach-lesson-detail {
+      margin-top:6px;
+      padding-top:6px;
+      font-size:9px;
+      line-height:1.4;
+    }
+    #coachBoardStage .coach-consequence-btn {
+      margin-top:6px;
+      padding:6px 8px;
+      min-height:31px;
+      font-size:9px;
+    }
+    #coachBoardStage .coach-actions {
+      gap:6px;
+      margin-top:7px;
+    }
+    #coachBoardStage .coach-actions .btn {
+      min-height:32px;
+      padding:6px 8px;
+      font-size:9px;
+    }
+    #coachBoardStage .coach-variation {
+      margin-top:5px;
+      padding-top:5px;
+      border-top:1px solid #3b4b38;
+    }
+    #coachBoardStage .coach-variation summary {
+      color:#b7c99e;
+      font-size:9px;
+      font-weight:800;
+      cursor:pointer;
+    }
+    #coachBoardStage .coach-variation .coach-line {
+      display:block;
+      margin-top:5px;
+      font-size:9px;
+      line-height:1.45;
+    }
+    #coachBoardStage .board-topline {
+      margin-top:8px;
+    }
+    .analysis-tools-head {
+      margin-bottom:11px;
+    }
+    .analysis-tools-head h2 {
+      font-size:15px;
+    }
+    @media(max-width:520px) {
+      .coach-board-stage {
+        margin-bottom:9px;
+      }
+      #coachBoardStage .coach-shell {
+        padding:8px;
+      }
+      #coachBoardStage .coach-profile {
+        margin-bottom:5px;
+      }
+      #coachBoardStage .coach-move-compare {
+        grid-template-columns:1fr 1fr;
+      }
+      #coachBoardStage .coach-lesson-body {
+        line-height:1.35;
+      }
+      #coachBoardStage .coach-actions {
+        grid-template-columns:1fr 1fr;
+      }
+      #coachBoardStage .coach-actions .btn:first-child {
+        grid-column:1 / -1;
+      }
+    }
+"""
+replace_once("</style>", css + "\\n  </style>", "estilos compactos da revisão")
+
+# Route both the summary action and critical-moment selection to the combined stage.
+replace_once(
+    '''      const board = $("board");
+      if (board) board.scrollIntoView({ behavior: "smooth", block: "center" });''',
+    '''      const stage = $("coachBoardStage");
+      if (stage) stage.scrollIntoView({ behavior: "smooth", block: "start" });''',
+    "mostrar professor junto do tabuleiro ao abrir revisão",
+)
+replace_once(
+    '''      $("board").scrollIntoView({ behavior: "smooth", block: "center" });''',
+    '''      const stage = $("coachBoardStage");
+      if (stage) stage.scrollIntoView({ behavior: "smooth", block: "start" });''',
+    "retornar à área conjunta após selecionar momento crítico",
+)
+
+# Move-list selections and coach previous/next buttons also return to the stage.
+anchor = '''      $("coachPrevBtn").disabled = index <= 1;
+      $("coachNextBtn").disabled = index >= reviewRows.length;
+      $("coachShowMoveBtn").disabled = !row.bestUci || row.bestUci === "(none)" || row.bestUci === "0000";
+    }
+
+'''
+replacement = '''      $("coachPrevBtn").disabled = index <= 1;
+      $("coachNextBtn").disabled = index >= reviewRows.length;
+      $("coachShowMoveBtn").disabled = !row.bestUci || row.bestUci === "(none)" || row.bestUci === "0000";
+      const stage = $("coachBoardStage");
+      if (stage) stage.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+'''
+replace_once(anchor, replacement, "manter lances selecionados junto da explicação")
+
+index.write_text(html, encoding="utf-8")
+print("XadrezLab v1.5: painel do Mestre Xeque acima do tabuleiro, variante recolhida e navegação da revisão sincronizada.")
