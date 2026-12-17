@@ -36,13 +36,13 @@ replace_once('        <div class="board-topline">', stage_intro + '        <div 
 
 replace_once(
     '        <div class="board-wrap"><div id="board" aria-label="Tabuleiro de xadrez"></div></div>',
-    '        <div class="board-wrap"><div id="board" aria-label="Tabuleiro de xadrez"></div></div>\\n        </div>',
+    '        <div class="board-wrap"><div id="board" aria-label="Tabuleiro de xadrez"></div></div>\n        </div>',
     "fechar área conjunta de professor e tabuleiro",
 )
 
 # The lower panel now contains motor controls, the report and PGN import only.
 replace_once(
-    '      <section class="panel coach-panel">\\n',
+    '      <section class="panel coach-panel">\n',
     '''      <section class="panel coach-panel">
         <div class="panel-head analysis-tools-head">
           <div><div class="eyebrow">FERRAMENTAS</div><h2>Análise e relatório</h2></div>
@@ -246,7 +246,7 @@ css = r"""
       }
     }
 """
-replace_once("</style>", css + "\\n  </style>", "estilos compactos da revisão")
+replace_once("</style>", css + "\n  </style>", "estilos compactos da revisão")
 
 # Route both the summary action and critical-moment selection to the combined stage.
 replace_once(
