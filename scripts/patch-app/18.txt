@@ -256,12 +256,19 @@ replace_once(
       if (stage) stage.scrollIntoView({ behavior: "smooth", block: "start" });''',
     "mostrar professor junto do tabuleiro ao abrir revisão",
 )
-replace_once(
-    '''      $("board").scrollIntoView({ behavior: "smooth", block: "center" });''',
+review_start = html.index("    function openReviewAtPly(ply) {")
+review_end = html.index("    function startNewGame() {", review_start)
+review_section = html[review_start:review_end]
+old_scroll = '''      $("board").scrollIntoView({ behavior: "smooth", block: "center" });'''
+if review_section.count(old_scroll) != 1:
+    raise SystemExit("Navegação em openReviewAtPly não encontrada uma única vez.")
+review_section = review_section.replace(
+    old_scroll,
     '''      const stage = $("coachBoardStage");
       if (stage) stage.scrollIntoView({ behavior: "smooth", block: "start" });''',
-    "retornar à área conjunta após selecionar momento crítico",
+    1
 )
+html = html[:review_start] + review_section + html[review_end:]
 
 # Move-list selections and coach previous/next buttons also return to the stage.
 anchor = '''      $("coachPrevBtn").disabled = index <= 1;
